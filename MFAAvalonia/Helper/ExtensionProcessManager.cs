@@ -37,7 +37,9 @@ public static class ExtensionProcessManager
     public static string SpeedhackExePath => Path.Combine(AppContext.BaseDirectory, "speedhack", "maa_speedhack.exe");
     public static string SpeedhackConfigPath => Path.Combine(AppContext.BaseDirectory, "speedhack", "speedog.conf");
     public static string SpeedhackLogPath => Path.Combine(AppContext.BaseDirectory, "speedhack", "speedhack.log");
-    public static string SpeedhackMaaLogPath => Path.Combine(AppContext.BaseDirectory, "debug", "maafw.log");
+    // MFAAvalonia 2.10.x / MaaFramework 5.8.x 的日志落盘在 debug\maa.log
+    // （旧版整合包/旧 fork 使用 debug\maafw.log；这里跟随当前发行版 GUI）。
+    public static string SpeedhackMaaLogPath => Path.Combine(AppContext.BaseDirectory, "debug", "maa.log");
 
     public static bool IsWindows => OperatingSystem.IsWindows();
     public static bool LunaAvailable => IsWindows && File.Exists(LunaExePath);
@@ -204,6 +206,7 @@ public static class ExtensionProcessManager
 
                     if (process.Start())
                     {
+                        _lunaDetail = "运行中（等待游戏并自动注入）";
                         LoggerHelper.Info($"[扩展] 已启动 Luna 后台点击守护进程 PID={process.Id}");
                         ok = true;
                     }
