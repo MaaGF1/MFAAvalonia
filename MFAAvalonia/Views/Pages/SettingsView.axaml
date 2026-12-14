@@ -42,6 +42,9 @@
                         Content="{extensions:ServiceProvider ServiceType={x:Type settings:PerformanceUserControl}}"
                         Header="{markup:I18n {x:Static helper:LangKeys.PerformanceSettings}}" />
                     <suki:SettingsLayoutItem
+                        Content="{extensions:ServiceProvider ServiceType={x:Type settings:ExtensionSettingsUserControl}}"
+                        Header="扩展功能" />
+                    <suki:SettingsLayoutItem
                         Content="{extensions:ServiceProvider ServiceType={x:Type settings:GameSettingsUserControl}}"
                         Header="{markup:I18n {x:Static helper:LangKeys.RunningSettings}}" />
                     <suki:SettingsLayoutItem

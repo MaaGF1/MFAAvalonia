@@ -48,6 +48,15 @@ public static class ConfigurationKeys
 
     #endregion
 
+    #region 扩展功能
+
+    public const string EnableLunaBackground = "Extensions.LunaBackground";
+    public const string EnableSpeedhack = "Extensions.Speedhack.Enabled";
+    public const string SpeedhackAutoMode = "Extensions.Speedhack.AutoMode";
+    public const string SpeedhackManualSpeed = "Extensions.Speedhack.ManualSpeed";
+
+    #endregion
+
     #region 连接设置
 
     public const string RememberAdb = "RememberAdb";
