@@ -3575,19 +3575,28 @@ public static class VersionChecker
             || normalized.StartsWith("libs/", StringComparison.OrdinalIgnoreCase))
             return true;
 
-        if (fileName.Equals("MFAAvalonia.dll", StringComparison.OrdinalIgnoreCase)
-            || fileName.Equals("MFAAvalonia.deps.json", StringComparison.OrdinalIgnoreCase)
-            || fileName.Equals("MFAAvalonia.runtimeconfig.json", StringComparison.OrdinalIgnoreCase)
+        if (IsCoreApplicationAssemblyFileName(fileName)
             || IsCurrentProcessExecutableFileName(fileName)
             || fileName.Equals("MFAUpdater", StringComparison.OrdinalIgnoreCase)
             || fileName.Equals("MFAUpdater.exe", StringComparison.OrdinalIgnoreCase))
             return true;
 
         if (fileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-            && fileName.Contains("MFAAvalonia", StringComparison.OrdinalIgnoreCase))
+            && (fileName.Contains("MaaGF1", StringComparison.OrdinalIgnoreCase)
+                || fileName.Contains("MFAAvalonia", StringComparison.OrdinalIgnoreCase)))
             return true;
 
         return false;
+    }
+
+    private static bool IsCoreApplicationAssemblyFileName(string fileName)
+    {
+        return fileName.Equals("MaaGF1.dll", StringComparison.OrdinalIgnoreCase)
+               || fileName.Equals("MaaGF1.deps.json", StringComparison.OrdinalIgnoreCase)
+               || fileName.Equals("MaaGF1.runtimeconfig.json", StringComparison.OrdinalIgnoreCase)
+               || fileName.Equals("MFAAvalonia.dll", StringComparison.OrdinalIgnoreCase)
+               || fileName.Equals("MFAAvalonia.deps.json", StringComparison.OrdinalIgnoreCase)
+               || fileName.Equals("MFAAvalonia.runtimeconfig.json", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsCurrentProcessExecutableFileName(string fileName)
@@ -4205,11 +4214,11 @@ public static class VersionChecker
     }
 
     /// <summary>
-    /// 跨平台检测目录中是否包含 MFAAvalonia 可执行文件。
+    /// 跨平台检测目录中是否包含 MaaGF1 可执行文件。
     /// 根据当前系统查找 .exe（Windows）或无后缀可执行文件（Linux/macOS），
-    /// 通过 --identify 参数询问可执行文件是否为 MFAAvalonia。
+    /// 通过 --identify 参数询问可执行文件是否为 MaaGF1（兼容旧名称 MFAAvalonia）。
     /// </summary>
-    private static string FindMFAExecutableByAssemblyName(string directory, string targetIdentity = "MFAAvalonia")
+    private static string FindMFAExecutableByAssemblyName(string directory, string targetIdentity = "MaaGF1")
     {
         if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
             return string.Empty;
@@ -4251,9 +4260,11 @@ public static class VersionChecker
                     outputTask.Wait(1000);
                     var output = outputTask.IsCompleted ? outputTask.Result.Trim() : string.Empty;
 
-                    if (output.Equals(targetIdentity, StringComparison.OrdinalIgnoreCase))
+                    if (output.Equals(targetIdentity, StringComparison.OrdinalIgnoreCase)
+                        || output.Equals("MaaGF1", StringComparison.OrdinalIgnoreCase)
+                        || output.Equals("MFAAvalonia", StringComparison.OrdinalIgnoreCase))
                     {
-                        LoggerHelper.Info($"已通过 --identify 识别到 MFAAvalonia 可执行文件：{exeFile}");
+                        LoggerHelper.Info($"已通过 --identify 识别到 MaaGF1 可执行文件：{exeFile}");
                         return exeFile;
                     }
                 }
@@ -4273,8 +4284,8 @@ public static class VersionChecker
     }
 
     /// <summary>
-    /// 从目录中查找 MFAAvalonia 的可执行文件
-    ///通过查找 MFAAvalonia.dll 或 MFAAvalonia.deps.json 来定位，因为这些文件名是固定的
+    /// 从目录中查找 MaaGF1 的可执行文件
+    /// 通过查找 MaaGF1.dll / MaaGF1.deps.json 等文件定位（同时兼容旧名称 MFAAvalonia）
     /// </summary>
     /// <param name="directory">要搜索的目录</param>
     /// <returns>找到的可执行文件路径，如果未找到则返回空字符串</returns>
@@ -4285,60 +4296,34 @@ public static class VersionChecker
 
         try
         {
-            // 方法1: 查找 MFAAvalonia.dll 所在目录，然后找同目录下的可执行文件
-            var dllFiles = Directory.GetFiles(directory, "MFAAvalonia.dll", SearchOption.AllDirectories);
-            if (dllFiles.Length > 0)
+            // 优先识别新名称 MaaGF1，同时兼容旧版本包中的 MFAAvalonia 名称
+            foreach (var baseName in new[] { "MaaGF1", "MFAAvalonia" })
             {
-                var dllDir = Path.GetDirectoryName(dllFiles[0]);
-                if (!string.IsNullOrEmpty(dllDir))
+                foreach (var marker in new[] { baseName + ".dll", baseName + ".deps.json", baseName + ".runtimeconfig.json" })
                 {
-                    var exeFile = FindExecutableInSameDirectory(dllDir);
+                    var markerFiles = Directory.GetFiles(directory, marker, SearchOption.AllDirectories);
+                    if (markerFiles.Length == 0)
+                        continue;
+
+                    var markerDir = Path.GetDirectoryName(markerFiles[0]);
+                    if (string.IsNullOrEmpty(markerDir))
+                        continue;
+
+                    var exeFile = FindExecutableInSameDirectory(markerDir);
                     if (!string.IsNullOrEmpty(exeFile))
                     {
-                        LoggerHelper.Info($"已通过 MFAAvalonia.dll 定位可执行文件：{exeFile}");
+                        LoggerHelper.Info($"已通过 {marker} 定位可执行文件：{exeFile}");
                         return exeFile;
                     }
                 }
             }
 
-            // 方法2: 查找 MFAAvalonia.deps.json 所在目录
-            var depsFiles = Directory.GetFiles(directory, "MFAAvalonia.deps.json", SearchOption.AllDirectories);
-            if (depsFiles.Length > 0)
-            {
-                var depsDir = Path.GetDirectoryName(depsFiles[0]);
-                if (!string.IsNullOrEmpty(depsDir))
-                {
-                    var exeFile = FindExecutableInSameDirectory(depsDir);
-                    if (!string.IsNullOrEmpty(exeFile))
-                    {
-                        LoggerHelper.Info($"已通过 MFAAvalonia.deps.json 定位可执行文件：{exeFile}");
-                        return exeFile;
-                    }
-                }
-            }
-
-            // 方法3: 查找 MFAAvalonia.runtimeconfig.json 所在目录
-            var runtimeConfigFiles = Directory.GetFiles(directory, "MFAAvalonia.runtimeconfig.json", SearchOption.AllDirectories);
-            if (runtimeConfigFiles.Length > 0)
-            {
-                var configDir = Path.GetDirectoryName(runtimeConfigFiles[0]);
-                if (!string.IsNullOrEmpty(configDir))
-                {
-                    var exeFile = FindExecutableInSameDirectory(configDir);
-                    if (!string.IsNullOrEmpty(exeFile))
-                    {
-                        LoggerHelper.Info($"已通过 MFAAvalonia.runtimeconfig.json 定位可执行文件：{exeFile}");
-                        return exeFile;
-                    }
-                }
-            }
-
-            LoggerHelper.Warning($"未在目录中找到 MFAAvalonia 可执行文件：目录={directory}");
+            LoggerHelper.Warning($"未在目录中找到 MaaGF1 可执行文件：目录={directory}");
             return string.Empty;
         }
         catch (Exception ex)
         {
-            LoggerHelper.Error($"查找 MFAAvalonia 可执行文件失败：目录={directory}，原因={ex.Message}", ex);
+            LoggerHelper.Error($"查找 MaaGF1 可执行文件失败：目录={directory}，原因={ex.Message}", ex);
             return string.Empty;
         }
     }

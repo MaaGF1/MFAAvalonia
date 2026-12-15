@@ -121,12 +121,12 @@ jobs:
           
           # 对主程序和相关可执行文件进行adhoc签名（-s - 表示使用adhoc签名）
           # 签名所有可执行文件（包括应用程序和更新器）
-          find . -type f -name "MFAAvalonia*" -exec codesign -s - --force --deep {} \;
+          find . -type f \( -name "MFAAvalonia*" -o -name "MaaGF1*" \) -exec codesign -s - --force --deep {} \;
           find . -type f -name "MFAUpdater*" -exec codesign -s - --force --deep {} \;
           
           # 验证签名是否成功
           echo "验证签名结果："
-          find . -type f -name "MFAAvalonia*" -exec codesign -v {} \;
+          find . -type f \( -name "MFAAvalonia*" -o -name "MaaGF1*" \) -exec codesign -v {} \;
         shell: bash
       
       - name: Unified ZIP Packaging
@@ -180,8 +180,8 @@ jobs:
               rm *.zip
           
               # Set execute permissions for MFAAvalonia
-              find . -type f -name "MFAAvalonia*" -exec chmod +x {} \; 2>/dev/null || true
-              echo "Set execute permission for all MFAAvalonia files"
+              find . -type f \( -name "MFAAvalonia*" -o -name "MaaGF1*" \) -exec chmod +x {} \; 2>/dev/null || true
+              echo "Set execute permission for all MaaGF1 files"
           
               # Set execute permissions for MFAUpdater
               find . -type f -name "MFAUpdater*" -exec chmod +x {} \; 2>/dev/null || true

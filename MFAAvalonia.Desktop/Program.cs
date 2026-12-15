@@ -39,10 +39,10 @@ sealed class Program
         if (GameWatchdogRestartHelper.TryRun(args))
             return;
 
-        // 快速识别参数：用于更新时判断该可执行文件是否为 MFAAvalonia
+        // 快速识别参数：用于更新时判断该可执行文件是否为 MaaGF1
         if (args.Length > 0 && args[0] == "--identify")
         {
-            Console.Write("MFAAvalonia");
+            Console.Write("MaaGF1");
             return;
         }
 
@@ -54,7 +54,7 @@ sealed class Program
 
         try
         {
-            var executablePath = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "MFAAvalonia.exe");
+            var executablePath = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "MaaGF1.exe");
             var instanceKey = AppRuntime.CreateInstanceKey(executablePath);
             AppRuntime.Initialize(args, instanceKey);
             TelemetryService.InitializeBootstrapFromInterface(AppContext.BaseDirectory);

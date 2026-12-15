@@ -602,7 +602,7 @@ public static class GameWatchdogService
             // 3. 启动重启助手：等待旧 GUI 退出 -> 启动游戏 -> 等窗口稳定 -> 用 --autostart 启动新 GUI。
             try
             {
-                var exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "MFAAvalonia.exe");
+                var exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "MaaGF1.exe");
                 var psi = new ProcessStartInfo
                 {
                     FileName = exe,
@@ -868,7 +868,7 @@ public static class GameWatchdogRestartHelper
 
         try
         {
-            var exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "MFAAvalonia.exe");
+            var exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "MaaGF1.exe");
             var psi = new ProcessStartInfo
             {
                 FileName = exe,

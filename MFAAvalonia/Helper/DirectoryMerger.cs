@@ -151,7 +151,8 @@ public static class DirectoryMerger
                 if (!(overwriteMFA
                         || !Path.GetFileName(tempPath).Contains("MFAUpdater")
                         && !Path.GetFileName(tempPath).Contains("MFAAvalonia")
-                        && !Path.GetFileName(tempPath).Contains(Process.GetCurrentProcess().MainModule?.ModuleName ?? "MFAAvalonia.exe"))
+                        && !Path.GetFileName(tempPath).Contains("MaaGF1")
+                        && !Path.GetFileName(tempPath).Contains(Process.GetCurrentProcess().MainModule?.ModuleName ?? "MaaGF1.exe"))
                     || Path.GetFileName(tempPath).Contains("interface.json", StringComparison.OrdinalIgnoreCase)
                     // || Path.GetExtension(tempPath).Equals(".dll", StringComparison.OrdinalIgnoreCase) && OperatingSystem.IsWindows()
                     // || !Path.FindPath(tempPath).Contains("minicap.so", StringComparison.OrdinalIgnoreCase)

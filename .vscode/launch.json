@@ -15,7 +15,7 @@
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "build",
-            "program": "${workspaceFolder}/bin/AnyCPU/Debug/MFAAvalonia.dll",
+            "program": "${workspaceFolder}/bin/AnyCPU/Debug/MaaGF1.dll",
             "args": [],
             "cwd": "${workspaceFolder}/MFAAvalonia",
             "console": "internalConsole",
