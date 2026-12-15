@@ -54,7 +54,7 @@
                         <TextBlock
                             FontSize="13"
                             Opacity="0.7"
-                            Text="自动运行 luna.exe --daemon。游戏未启动时会等待，游戏重启后自动重新注入。连接游戏时请在控制器下拉框选择「桌面端-后台点击(需Luna)」，默认的 Desktop 仍是抢鼠标模式。"
+                            Text="自动运行 luna.exe --daemon。游戏未启动时会等待，游戏重启后自动重新注入。连接游戏时请在控制器下拉框选择「桌面端-后台点击(需Luna)」，默认的 Desktop 仍是抢鼠标模式。若游戏以管理员权限运行，MFA 也需要以管理员身份运行，否则无法注入游戏进程。"
                             TextWrapping="Wrap" />
                     </StackPanel>
                 </DockPanel>

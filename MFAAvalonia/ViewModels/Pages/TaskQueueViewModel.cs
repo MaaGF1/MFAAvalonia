@@ -62,9 +62,17 @@ public partial class TaskQueueViewModel : ViewModelBase, IDisposable
             ConfigurationKeys.GamepadControlScreenCapType,
             ConfigurationKeys.GamepadType
         }.Any(_processorField.InstanceConfiguration.ContainsKey);
-        // 已有用户配置时，启动阶段不使用 interface.json 覆盖；无配置时允许首次初始化。
-        _lastAppliedControllerSettingsKey = hasSavedControllerSettings
-            ? (_currentController, NormalizeControllerName(_savedControllerName))
+        // 只有当前保存的连接参数确实属于已保存的控制器时才跳过 interface.json 默认值，
+        // 否则在 Desktop 与“桌面端-后台点击(需Luna)”之间切换后会残留另一控制器的
+        // Seize/FramePool 等前台参数，导致后台点击实际未生效。
+        var appliedControllerSettingsName = NormalizeControllerName(
+            _processorField.InstanceConfiguration.GetValue(ConfigurationKeys.ControllerSettingsAppliedName, string.Empty));
+        var savedControllerName = NormalizeControllerName(_savedControllerName);
+        var settingsBelongToSavedController = hasSavedControllerSettings
+            && !string.IsNullOrWhiteSpace(savedControllerName)
+            && string.Equals(appliedControllerSettingsName, savedControllerName, StringComparison.OrdinalIgnoreCase);
+        _lastAppliedControllerSettingsKey = settingsBelongToSavedController
+            ? (_currentController, savedControllerName)
             : null;
         // 提前从配置读取资源，避免 Initialize() 中 UpdateResourcesForController 以空字符串调用时
         // 走 else 分支将第一个资源写入配置，覆盖用户已保存的资源选择
@@ -400,6 +408,17 @@ public partial class TaskQueueViewModel : ViewModelBase, IDisposable
         if (value.ControllerType != CurrentController)
         {
             CurrentController = value.ControllerType;
+            return;
+        }
+
+        // 同一类型下切换具名控制器（例如 Win32 的 Desktop 与后台点击）时 CurrentController 不会变化，
+        // 需要手动重新应用新控制器在 interface.json 中定义的输入/截图方式并刷新连接。
+        _lastAppliedControllerSettingsKey = null;
+        HandleControllerSettings(value.ControllerType);
+        UpdateResourcesForController(CurrentResource);
+        if (!ConfigurationManager.IsSwitching && !Instances.RootViewModel.IsRunning)
+        {
+            Refresh();
         }
     }
 
@@ -2358,12 +2377,15 @@ public partial class TaskQueueViewModel : ViewModelBase, IDisposable
         if (controllerType == MaaControllerTypes.WlRoots)
         {
             Processor.Config.WlRoots.UseWin32VirtualKeyCodes = controller.WlRoots?.UseWin32VkCode ?? false;
+            Processor.InstanceConfiguration.SetValue(ConfigurationKeys.ControllerSettingsAppliedName, controllerName ?? string.Empty);
             return;
         }
 
         var isAdb = controllerType == MaaControllerTypes.Adb;
         HandleInputSettings(controller, isAdb);
         HandleScreenCapSettings(controller, isAdb);
+        // 记录这些参数当前所属的控制器名称，后续启动时可区分“用户自定义参数”和“切换控制器后的残留参数”。
+        Processor.InstanceConfiguration.SetValue(ConfigurationKeys.ControllerSettingsAppliedName, controllerName ?? string.Empty);
     }
 
     private static string? NormalizeControllerName(string? name) =>

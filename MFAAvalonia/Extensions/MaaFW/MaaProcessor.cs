@@ -4924,10 +4924,14 @@ public class MaaProcessor
         var requiresAdmin = controllerConfig?.PermissionRequired == true;
 
         // Win32 后台点击/截图（PostMessage + PrintWindow 等非 Seize 输入）依赖跨进程操作目标窗口；
-        // 若游戏以管理员权限运行而 MAA 未提权，PrintWindow 会因权限不足返回空图并触发 MaaFW 崩溃。
+        // 若游戏以管理员权限运行而 MAA 未提权，PrintWindow 会因权限不足返回空图并触发 MaaFW 崩溃，
+        // Luna 注入守护进程也无法附加到高完整性游戏进程。
         if (!requiresAdmin && controllerType == MaaControllerTypes.Win32)
         {
-            var backgroundInput = Config.DesktopWindow.Mouse != Win32InputMethod.Seize
+            var isBackgroundClickController = controllerName?.Contains("后台点击", StringComparison.Ordinal) == true
+                || controllerName?.Contains("Luna", StringComparison.OrdinalIgnoreCase) == true;
+            var backgroundInput = isBackgroundClickController
+                || Config.DesktopWindow.Mouse != Win32InputMethod.Seize
                 || Config.DesktopWindow.KeyBoard != Win32InputMethod.Seize;
             if (backgroundInput
                 && Config.DesktopWindow.HWnd != nint.Zero
