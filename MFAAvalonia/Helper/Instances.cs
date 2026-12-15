@@ -452,6 +452,8 @@ public static partial class Instances
     private static TimerSettingsUserControlModel _timerSettingsUserControlModel;
     private static PerformanceUserControl _performanceUserControl;
     private static PerformanceUserControlModel _performanceUserControlModel;
+    private static ExtensionSettingsUserControl _extensionSettingsUserControl;
+    private static ExtensionSettingsUserControlModel _extensionSettingsUserControlModel;
     private static GameSettingsUserControl _gameSettingsUserControl;
     private static GameSettingsUserControlModel _gameSettingsUserControlModel;
     private static VersionUpdateSettingsUserControl _versionUpdateSettingsUserControl;
@@ -614,6 +616,11 @@ public static partial class Instances
         {
             await DispatcherHelper.RunOnMainThreadAsync(() =>
             {
+                if (IsResolved<ExtensionSettingsUserControlModel>())
+                {
+                    ExtensionSettingsUserControlModel.ReloadFromConfiguration();
+                }
+
                 if (IsResolved<PerformanceUserControlModel>())
                 {
                     var performance = PerformanceUserControlModel;

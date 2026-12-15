@@ -1,4 +1,5 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+﻿using Avalonia;
+using CommunityToolkit.Mvvm.ComponentModel;
 using MFAAvalonia.Configuration;
 using MFAAvalonia.Extensions;
 using MFAAvalonia.Extensions.MaaFW;
@@ -25,16 +26,28 @@ public partial class DragItemViewModel : ObservableObject
     [JsonIgnore]
     public TaskQueueViewModel? OwnerViewModel { get; set; }
 
+    public const string TaskGroupEntry = "__task_group__";
+
     public DragItemViewModel(MaaInterface.MaaInterfaceTask? interfaceItem)
     {
         InterfaceItem = interfaceItem;
         if (interfaceItem != null)
         {
             interfaceItem.InitializeIcon();
+            if (string.Equals(interfaceItem.Entry, TaskGroupEntry, StringComparison.Ordinal))
+            {
+                IsTaskGroup = true;
+                _isGroupExpanded = interfaceItem.TaskGroupExpanded;
+                _isCheckedWithNull = false;
+                _isInitialized = true;
+            }
         }
         UpdateDisplayName();
         UpdateIconFromInterfaceItem();
-        InitializeSupportStatus();
+        if (!IsTaskGroup)
+        {
+            InitializeSupportStatus();
+        }
         LanguageHelper.LanguageChanged += OnLanguageChanged;
     }
 
@@ -61,6 +74,40 @@ public partial class DragItemViewModel : ObservableObject
     }
 
     [ObservableProperty] private string _name = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRegularTask))]
+    [JsonIgnore]
+    private bool _isTaskGroup;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GroupChevron))]
+    [JsonIgnore]
+    private bool _isGroupExpanded = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(QueueMargin))]
+    [JsonIgnore]
+    private int _queueIndent;
+
+    [ObservableProperty]
+    [JsonIgnore]
+    private bool _isQueueVisible = true;
+
+    [JsonIgnore]
+    public bool IsRegularTask => !IsTaskGroup;
+
+    [JsonIgnore]
+    public string GroupChevron => !IsGroupExpanded ? "\u25B8" : "\u25BE";
+
+    [JsonIgnore]
+    public Thickness QueueMargin => new Thickness(QueueIndent * 14, 0, 0, 0);
+
+    partial void OnIsGroupExpandedChanged(bool value)
+    {
+        if (InterfaceItem != null)
+            InterfaceItem.TaskGroupExpanded = value;
+    }
 
     /// <summary>验证不通过时标记为 true，用于 UI 红圈提示</summary>
     [ObservableProperty] [JsonIgnore] private bool _hasValidationError;
@@ -408,6 +455,10 @@ public partial class DragItemViewModel : ObservableObject
         clone.ResolvedIcon = this.ResolvedIcon;
         clone.HasIcon = this.HasIcon;
         clone.IsResourceOptionItem = this.IsResourceOptionItem;
+        clone.IsTaskGroup = this.IsTaskGroup;
+        clone.IsGroupExpanded = this.IsGroupExpanded;
+        clone.QueueIndent = this.QueueIndent;
+        clone.IsQueueVisible = this.IsQueueVisible;
 
         return clone;
     }

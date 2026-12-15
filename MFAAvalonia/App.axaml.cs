@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Notifications;
@@ -225,6 +225,7 @@ public partial class App : Application
                 desktop.MainWindow = window;
 
                 TrayIconManager.InitializeTrayIcon(this, Instances.RootView, Instances.RootViewModel);
+                ExtensionProcessManager.RestoreOnStartup();
 
                 if (GlobalConfiguration.HasFileAccessError)
                 {
@@ -268,6 +269,7 @@ public partial class App : Application
                 var mainView = views.CreateView<RootViewModel>(Services);
 
                 singleView.MainView = mainView;
+                ExtensionProcessManager.RestoreOnStartup();
 
                 if (OperatingSystem.IsAndroid())
                 {
@@ -304,6 +306,16 @@ public partial class App : Application
 
     private void OnShutdownRequested(object sender, ShutdownRequestedEventArgs e)
     {
+        // 先回收扩展伴随进程；变速 worker 会在此阶段恢复游戏 1.0x
+        try
+        {
+            ExtensionProcessManager.ShutdownAll();
+        }
+        catch (Exception ex)
+        {
+            LoggerHelper.Warning($"关闭扩展进程时发生错误: {ex.Message}");
+        }
+
         TelemetryService.Shutdown();
         TrayIconManager.DisposeTrayIcon(this);
 
@@ -405,6 +417,7 @@ public partial class App : Application
             .AddView<ExternalNotificationSettingsUserControl, ExternalNotificationSettingsUserControlModel>(services)
             .AddView<TimerSettingsUserControl, TimerSettingsUserControlModel>(services)
             .AddView<PerformanceUserControl, PerformanceUserControlModel>(services)
+            .AddView<ExtensionSettingsUserControl, ExtensionSettingsUserControlModel>(services)
             .AddView<VersionUpdateSettingsUserControl, VersionUpdateSettingsUserControlModel>(services)
             .AddOnlyView<AboutUserControl, SettingsViewModel>(services)
             .AddOnlyView<HotKeySettingsUserControl, SettingsViewModel>(services)

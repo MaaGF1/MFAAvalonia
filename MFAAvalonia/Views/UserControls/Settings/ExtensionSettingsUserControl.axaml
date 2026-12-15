@@ -1,0 +1,160 @@
+<UserControl d:DesignHeight="450"
+             d:DesignWidth="800"
+             mc:Ignorable="d"
+             x:Class="MFAAvalonia.Views.UserControls.Settings.ExtensionSettingsUserControl"
+             x:DataType="settings:ExtensionSettingsUserControlModel"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:calcBinding="clr-namespace:CalcBinding;assembly=CalcBindingAva"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:helper="clr-namespace:MFAAvalonia.Helper"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:settings="clr-namespace:MFAAvalonia.ViewModels.UsersControls.Settings"
+             xmlns:suki="https://github.com/kikipoulet/SukiUI"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Design.DataContext>
+        <settings:ExtensionSettingsUserControlModel />
+    </Design.DataContext>
+    <StackPanel Spacing="15">
+        <TextBlock
+            FontSize="14"
+            Opacity="0.7"
+            Text="以下增强功能由 MFAAvalonia 直接托管：随 GUI 启动，退出时自动回收；无需再手动运行启动脚本。"
+            TextWrapping="Wrap" />
+
+        <!-- 后台点击 -->
+        <suki:GlassCard Padding="25,15,25,15">
+            <StackPanel Spacing="12">
+                <DockPanel>
+                    <ToggleSwitch
+                        Classes="Switch"
+                        DockPanel.Dock="Right"
+                        IsChecked="{Binding LunaBackgroundEnabled}"
+                        VerticalAlignment="Top" />
+                    <StackPanel HorizontalAlignment="Left" Spacing="4">
+                        <TextBlock
+                            FontSize="16"
+                            FontWeight="SemiBold"
+                            Text="后台点击（Luna）" />
+                        <TextBlock
+                            FontSize="13"
+                            Opacity="0.7"
+                            Text="自动运行 luna.exe --daemon。游戏未启动时会等待，游戏重启后自动重新注入。连接游戏时请在控制器下拉框选择「桌面端-后台点击(需Luna)」，默认的 Desktop 仍是抢鼠标模式。"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+                <Border
+                    Background="{DynamicResource SukiBackground}"
+                    CornerRadius="{DynamicResource MediumCornerRadius}"
+                    Padding="14,10">
+                    <StackPanel Spacing="4">
+                        <TextBlock
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Text="运行状态" />
+                        <TextBlock
+                            FontSize="13"
+                            Text="{Binding LunaStatus}"
+                            TextWrapping="Wrap" />
+                        <TextBlock
+                            FontSize="12"
+                            Opacity="0.65"
+                            Text="{Binding LunaComponentHint}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </suki:GlassCard>
+
+        <!-- 变速 -->
+        <suki:GlassCard Padding="25,15,25,15">
+            <StackPanel Spacing="12">
+                <DockPanel>
+                    <ToggleSwitch
+                        Classes="Switch"
+                        DockPanel.Dock="Right"
+                        IsChecked="{Binding SpeedhackEnabled}"
+                        VerticalAlignment="Top" />
+                    <StackPanel HorizontalAlignment="Left" Spacing="4">
+                        <TextBlock
+                            FontSize="16"
+                            FontWeight="SemiBold"
+                            Text="变速（Speedhack）" />
+                        <TextBlock
+                            FontSize="13"
+                            Opacity="0.7"
+                            Text="自动运行内置的 maa_speedhack 进程。关闭 GUI 或关闭本开关时，会先尝试把游戏恢复到 1.0x 再退出。"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+
+                <DockPanel>
+                    <ToggleSwitch
+                        Classes="Switch"
+                        DockPanel.Dock="Right"
+                        IsChecked="{Binding SpeedhackAutoMode}"
+                        VerticalAlignment="Top" />
+                    <StackPanel HorizontalAlignment="Left" Spacing="4">
+                        <TextBlock
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            Text="自动按节点变速" />
+                        <TextBlock
+                            FontSize="13"
+                            Opacity="0.7"
+                            Text="{Binding SpeedhackModeHint}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+
+                <DockPanel IsVisible="{calcBinding:Binding '!SpeedhackAutoMode'}">
+                    <NumericUpDown
+                        DockPanel.Dock="Right"
+                        FormatString="0.##"
+                        HorizontalAlignment="Center"
+                        Increment="0.5"
+                        Maximum="10"
+                        Minimum="0.5"
+                        Value="{Binding SpeedhackManualSpeed}"
+                        Width="160" />
+                    <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" Spacing="4">
+                        <TextBlock
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            Text="固定倍速" />
+                        <TextBlock
+                            FontSize="13"
+                            Opacity="0.7"
+                            Text="范围 0.5x ~ 10x；高于 10x 容易导致点击或结算异常。"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+
+                <Border
+                    Background="{DynamicResource SukiBackground}"
+                    CornerRadius="{DynamicResource MediumCornerRadius}"
+                    Padding="14,10">
+                    <StackPanel Spacing="4">
+                        <TextBlock
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Text="运行状态" />
+                        <TextBlock
+                            FontSize="13"
+                            Text="{Binding SpeedhackStatus}"
+                            TextWrapping="Wrap" />
+                        <TextBlock
+                            FontSize="12"
+                            Opacity="0.65"
+                            Text="{Binding SpeedhackComponentHint}"
+                            TextWrapping="Wrap" />
+                        <TextBlock
+                            FontSize="12"
+                            Opacity="0.65"
+                            Text="节点倍速规则位于 speedhack\speedog.conf，修改后重新开关变速即可加载；日志位于 speedhack\speedhack.log。"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </suki:GlassCard>
+    </StackPanel>
+</UserControl>

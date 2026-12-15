@@ -121,7 +121,12 @@ public partial class TaskQueueView : UserControl
 
     private void OnTaskItemsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        Dispatcher.UIThread.Post(ClearUnsupportedSelection, DispatcherPriority.Background);
+        _subscribedViewModel?.RefreshTaskGroupLayout();
+        Dispatcher.UIThread.Post(() =>
+        {
+            UpdateTaskItemContainerVisibility();
+            ClearUnsupportedSelection();
+        }, DispatcherPriority.Background);
     }
 
 // private void UpdateDeviceSelectorLayout()
@@ -175,6 +180,18 @@ public partial class TaskQueueView : UserControl
     {
         if (sender is ListBox { SelectedItem: DragItemViewModel itemViewModel })
         {
+            if (itemViewModel.IsTaskGroup)
+            {
+                if (DataContext is TaskQueueViewModel vm)
+                {
+                    foreach (var item in vm.TaskItemViewModels.Where(t => !t.IsTaskGroup))
+                        item.EnableSetting = false;
+                    vm.ShowSettings = false;
+                }
+                itemViewModel.EnableSetting = false;
+                return;
+            }
+
             if (!itemViewModel.IsTaskSupported)
             {
                 itemViewModel.EnableSetting = false;
@@ -197,8 +214,8 @@ public partial class TaskQueueView : UserControl
 
         if (TaskListBox.SelectedItem is not DragItemViewModel selectedItem)
         {
-            var initialItem = vm.TaskItemViewModels.FirstOrDefault(item => item.EnableSetting && (item.IsResourceOptionItem || item.IsTaskSupported))
-                ?? vm.TaskItemViewModels.FirstOrDefault(item => item.IsTaskSupported);
+            var initialItem = vm.TaskItemViewModels.FirstOrDefault(item => !item.IsTaskGroup && item.EnableSetting && (item.IsResourceOptionItem || item.IsTaskSupported))
+                ?? vm.TaskItemViewModels.FirstOrDefault(item => !item.IsTaskGroup && item.IsTaskSupported);
             if (initialItem != null)
             {
                 TaskListBox.SelectedItem = initialItem;
@@ -215,7 +232,7 @@ public partial class TaskQueueView : UserControl
         selectedItem.EnableSetting = false;
 
         var fallbackItem = vm.TaskItemViewModels
-            .FirstOrDefault(item => item.IsTaskSupported);
+            .FirstOrDefault(item => !item.IsTaskGroup && item.IsTaskSupported);
 
         TaskListBox.SelectedItem = fallbackItem;
 
@@ -234,7 +251,8 @@ public partial class TaskQueueView : UserControl
 
         foreach (var container in TaskListBox.GetVisualDescendants().OfType<ListBoxItem>())
         {
-            container.IsVisible = container.DataContext is not DragItemViewModel item || item.IsTaskSupported;
+            container.IsVisible = container.DataContext is not DragItemViewModel item
+                || (item.IsQueueVisible && (item.IsTaskGroup || item.IsTaskSupported));
         }
     }
 
@@ -279,7 +297,7 @@ public partial class TaskQueueView : UserControl
 
     private void CopyTaskToClipboard(DragItemViewModel? taskItemViewModel)
     {
-        if (taskItemViewModel?.InterfaceItem == null || taskItemViewModel.IsResourceOptionItem)
+        if (taskItemViewModel?.InterfaceItem == null || taskItemViewModel.IsTaskGroup || taskItemViewModel.IsResourceOptionItem)
         {
             return;
         }
@@ -443,8 +461,13 @@ public partial class TaskQueueView : UserControl
         }
 
         var deletedName = taskItemViewModel.Name;
+        var isTaskGroup = taskItemViewModel.IsTaskGroup;
         vm.TaskItemViewModels.RemoveAt(index);
-        this.SetOption(taskItemViewModel, false);
+        if (!isTaskGroup)
+        {
+            this.SetOption(taskItemViewModel, false);
+        }
+        vm.RefreshTaskGroupLayout();
 
         var instanceConfig = vm.Processor.InstanceConfiguration;
 
@@ -455,16 +478,121 @@ public partial class TaskQueueView : UserControl
         // 同步更新 CurrentTasks：确保被删除任务的 key 保留在 CurrentTasks 中，
         // 这样 SynchronizeTaskItems 的 deletedTaskKeys 计算（currentTaskSet - existingKeys）
         // 才能正确识别该任务是"用户已见过但手动删除"的，而非"从未见过的新任务"
-        var deletedKey = $"{taskItemViewModel.InterfaceItem?.Name}{TaskLoader.NEW_SEPARATOR}{taskItemViewModel.InterfaceItem?.Entry}";
-        var currentTasks = instanceConfig.GetValue(ConfigurationKeys.CurrentTasks, new List<string>()) ?? new List<string>();
-        if (!currentTasks.Contains(deletedKey))
+        if (!isTaskGroup)
         {
-            currentTasks.Add(deletedKey);
-            instanceConfig.SetValue(ConfigurationKeys.CurrentTasks, currentTasks);
+            var deletedKey = $"{taskItemViewModel.InterfaceItem?.Name}{TaskLoader.NEW_SEPARATOR}{taskItemViewModel.InterfaceItem?.Entry}";
+            var currentTasks = instanceConfig.GetValue(ConfigurationKeys.CurrentTasks, new List<string>()) ?? new List<string>();
+            if (!currentTasks.Contains(deletedKey))
+            {
+                currentTasks.Add(deletedKey);
+                instanceConfig.SetValue(ConfigurationKeys.CurrentTasks, currentTasks);
+            }
         }
 
         vm.ShowSettings = false;
         ToastHelper.Info(LangKeys.Tip.ToLocalization(), LangKeys.TaskDeletedToast.ToLocalizationFormatted(false, deletedName));
+    }
+
+    private void CreateTopLevelFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        CreateTaskGroup(1);
+    }
+
+    private void CreateSubFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        CreateTaskGroup(2);
+    }
+
+    private void CreateTaskGroup(int requestedLevel)
+    {
+        if (DataContext is not TaskQueueViewModel vm)
+        {
+            return;
+        }
+
+        var insertIndex = vm.TaskItemViewModels.Count;
+        if (TaskListBox?.SelectedItem is DragItemViewModel selected)
+        {
+            var selectedIndex = vm.TaskItemViewModels.IndexOf(selected);
+            if (selectedIndex >= 0)
+            {
+                insertIndex = selectedIndex + 1;
+            }
+        }
+
+        var level = Math.Clamp(requestedLevel, 1, 2);
+        if (level == 2)
+        {
+            var hasTopLevel = false;
+            for (var i = 0; i < insertIndex; i++)
+            {
+                var candidate = vm.TaskItemViewModels[i];
+                if (candidate.IsTaskGroup && (candidate.InterfaceItem?.TaskGroupLevel ?? 1) == 1)
+                {
+                    hasTopLevel = true;
+                    break;
+                }
+            }
+            if (!hasTopLevel)
+                level = 1;
+        }
+
+        var folder = new DragItemViewModel(new MaaInterface.MaaInterfaceTask
+        {
+            Name = $"__group_{Guid.NewGuid():N}",
+            Entry = DragItemViewModel.TaskGroupEntry,
+            Label = "新建文件夹",
+            Remark = "新建文件夹",
+            Check = false,
+            TaskGroupLevel = level,
+            TaskGroupExpanded = true
+        })
+        {
+            OwnerViewModel = vm
+        };
+
+        vm.TaskItemViewModels.Insert(insertIndex, folder);
+        vm.RefreshTaskGroupLayout();
+        SaveTaskItems(vm);
+        UpdateTaskItemContainerVisibility();
+    }
+
+    private void ToggleFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: DragItemViewModel { IsTaskGroup: true } dataContext }
+            && DataContext is TaskQueueViewModel vm)
+        {
+            dataContext.IsGroupExpanded = !dataContext.IsGroupExpanded;
+            vm.RefreshTaskGroupLayout();
+            SaveTaskItems(vm);
+            UpdateTaskItemContainerVisibility();
+        }
+    }
+
+    private void FolderMenu_OnOpening(object? sender, CancelEventArgs e)
+    {
+        if (sender is ContextMenu menu)
+        {
+            var currentItem = _lastTaskMenuItem
+                              ?? ResolveTaskItemFromPlacementTarget(menu.PlacementTarget)
+                              ?? menu.DataContext as DragItemViewModel;
+            menu.DataContext = currentItem;
+        }
+    }
+
+    private void FolderItem_OnContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is Control control && control.ContextMenu is ContextMenu menu)
+        {
+            _lastTaskMenuItem = control.DataContext as DragItemViewModel;
+            menu.DataContext = _lastTaskMenuItem;
+        }
+    }
+
+    private static void SaveTaskItems(TaskQueueViewModel vm)
+    {
+        vm.Processor.InstanceConfiguration.SetValue(ConfigurationKeys.TaskItems,
+            vm.TaskItemViewModels.Where(m => !m.IsResourceOptionItem).Select(m => m.InterfaceItem).ToList());
     }
 
     private void RunSingleTask(object? sender, RoutedEventArgs e)
@@ -472,7 +600,7 @@ public partial class TaskQueueView : UserControl
         var menuItem = sender as MenuItem;
         if (menuItem?.DataContext is DragItemViewModel taskItemViewModel && DataContext is TaskQueueViewModel vm)
         {
-            if (taskItemViewModel.IsResourceOptionItem)
+            if (taskItemViewModel.IsTaskGroup || taskItemViewModel.IsResourceOptionItem)
                 return;
             vm.Processor.Start([taskItemViewModel], ignoreCheckedState: true);
         }
@@ -484,7 +612,7 @@ public partial class TaskQueueView : UserControl
         // 空值保护 + 类型校验
         if (menuItem?.DataContext is DragItemViewModel currentTaskViewModel && DataContext is TaskQueueViewModel vm)
         {
-            if (currentTaskViewModel.IsResourceOptionItem)
+            if (currentTaskViewModel.IsTaskGroup || currentTaskViewModel.IsResourceOptionItem)
                 return;
             // 避免任务列表为 null 的异常
             if (vm.TaskItemViewModels.Count == 0)
@@ -501,7 +629,7 @@ public partial class TaskQueueView : UserControl
             // 当前任务始终执行；后续任务仍然要求已勾选且支持当前资源包/控制器。
             var tasksToRun = vm.TaskItemViewModels
                 .Skip(currentTaskIndex)
-                .Where(task => (ReferenceEquals(task, currentTask) || task.IsChecked) && task.IsTaskSupported)
+                .Where(task => !task.IsTaskGroup && (ReferenceEquals(task, currentTask) || task.IsChecked) && task.IsTaskSupported)
                 .ToList(); // 转为列表（避免枚举多次）
 
             // 有需要运行的任务才调用 Start（避免空集合无效调用）

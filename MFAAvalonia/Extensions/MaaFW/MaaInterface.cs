@@ -743,6 +743,12 @@ public partial class MaaInterface
 
         [JsonProperty("pipeline_override")] public Dictionary<string, JToken>? PipelineOverride;
 
+        /// <summary>任务文件夹层级（1=一级文件夹，2=二级文件夹）</summary>
+        [JsonProperty("__task_group_level")] public int TaskGroupLevel { get; set; } = 1;
+
+        /// <summary>任务文件夹是否展开</summary>
+        [JsonProperty("__task_group_expanded")] public bool TaskGroupExpanded { get; set; } = true;
+
         /// <summary>获取显示名称（优先 Label，否则 Name）</summary>
         [JsonIgnore]
         public string DisplayName => Label ?? Name ?? string.Empty;
@@ -823,6 +829,8 @@ public partial class MaaInterface
              if (other.Advanced != null) Advanced = other.Advanced;
              if (other.Option != null) Option = other.Option;
              if (other.PipelineOverride != null) PipelineOverride = other.PipelineOverride;
+             if (other.TaskGroupLevel > 0) TaskGroupLevel = other.TaskGroupLevel;
+             TaskGroupExpanded = other.TaskGroupExpanded;
         }
     }
 

@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -142,7 +142,7 @@ public partial class TaskQueueViewModel : ViewModelBase, IDisposable
     private string DescribeSelectedTasks()
     {
         var selectedTasks = TaskItemViewModels
-            .Where(task => !task.IsResourceOptionItem && (task.IsChecked || task.IsCheckedWithNull == null))
+            .Where(task => !task.IsTaskGroup && !task.IsResourceOptionItem && (task.IsChecked || task.IsCheckedWithNull == null))
             .Select(task => task.InterfaceItem?.Name ?? task.InterfaceItem?.Entry ?? "<unnamed>")
             .ToList();
 
@@ -172,6 +172,7 @@ public partial class TaskQueueViewModel : ViewModelBase, IDisposable
 
             foreach (var item in TaskItemViewModels)
             {
+                if (item.IsTaskGroup) continue;
                 item.RunId = runId;
                 item.RunState = TaskRunState.None;
                 item.RunElapsed = TimeSpan.Zero;
@@ -649,7 +650,61 @@ public partial class TaskQueueViewModel : ViewModelBase, IDisposable
     partial void OnTaskItemViewModelsChanged(ObservableCollection<DragItemViewModel> value)
     {
         if (ConfigurationManager.IsSwitching) return;
+        RefreshTaskGroupLayout();
         Processor.InstanceConfiguration.SetValue(ConfigurationKeys.TaskItems, value.Where(model => !model.IsResourceOptionItem).Select(model => model.InterfaceItem).ToList());
+    }
+
+    /// <summary>
+    /// 根据任务文件夹层级与展开状态，计算每个列表项的缩进和可见性。
+    /// </summary>
+    public void RefreshTaskGroupLayout()
+    {
+        var level = 0;
+        var level1Expanded = false;
+        var level1Collapsed = false;
+        var level2Collapsed = false;
+
+        foreach (var taskItemViewModel in TaskItemViewModels)
+        {
+            if (taskItemViewModel.IsTaskGroup)
+            {
+                var groupLevel = Math.Clamp(taskItemViewModel.InterfaceItem?.TaskGroupLevel ?? 1, 1, 2);
+                if (groupLevel == 2 && !level1Expanded)
+                {
+                    groupLevel = 1;
+                    if (taskItemViewModel.InterfaceItem != null)
+                        taskItemViewModel.InterfaceItem.TaskGroupLevel = 1;
+                }
+
+                taskItemViewModel.QueueIndent = groupLevel - 1;
+
+                if (groupLevel == 1)
+                {
+                    level1Expanded = true;
+                    level = 1;
+                    level1Collapsed = !taskItemViewModel.IsGroupExpanded;
+                    level2Collapsed = false;
+                    taskItemViewModel.IsQueueVisible = true;
+                }
+                else
+                {
+                    level = 2;
+                    level2Collapsed = !taskItemViewModel.IsGroupExpanded;
+                    taskItemViewModel.IsQueueVisible = !level1Collapsed;
+                }
+            }
+            else
+            {
+                taskItemViewModel.QueueIndent = level;
+                taskItemViewModel.IsQueueVisible = level switch
+                {
+                    0 => true,
+                    1 => !level1Collapsed,
+                    2 => !level1Collapsed && !level2Collapsed,
+                    _ => true
+                };
+            }
+        }
     }
 
     [RelayCommand]
@@ -719,6 +774,7 @@ public partial class TaskQueueViewModel : ViewModelBase, IDisposable
         var failedTasks = new List<string>();
         foreach (var task in TaskItemViewModels)
         {
+            if (task.IsTaskGroup) continue;
             task.HasValidationError = false;
             if (!task.IsChecked) continue;
 
@@ -815,7 +871,10 @@ public partial class TaskQueueViewModel : ViewModelBase, IDisposable
     {
         using var _ = BeginUiLogScope("SelectAllTasks");
         foreach (var task in TaskItemViewModels)
-            task.IsChecked = true;
+        {
+            if (!task.IsTaskGroup)
+                task.IsChecked = true;
+        }
         LoggerHelper.UserAction("全选任务", $"taskCount={TaskItemViewModels.Count}",
             operation: "SelectAllTasks", instanceId: Processor.InstanceId, instanceName: InstanceName);
     }
@@ -825,7 +884,10 @@ public partial class TaskQueueViewModel : ViewModelBase, IDisposable
     {
         using var _ = BeginUiLogScope("SelectNoneTasks");
         foreach (var task in TaskItemViewModels)
-            task.IsChecked = false;
+        {
+            if (!task.IsTaskGroup)
+                task.IsChecked = false;
+        }
         LoggerHelper.UserAction("取消全选任务", $"taskCount={TaskItemViewModels.Count}",
             operation: "SelectNoneTasks", instanceId: Processor.InstanceId, instanceName: InstanceName);
     }
@@ -880,8 +942,9 @@ public partial class TaskQueueViewModel : ViewModelBase, IDisposable
             .ToList();
 
         var specialTasks = TaskItemViewModels
-            .Where(t => !string.IsNullOrWhiteSpace(t.InterfaceItem?.Entry)
-                && ViewModels.UsersControls.Settings.AddTaskDialogViewModel.SpecialActionNames.Contains(t.InterfaceItem.Entry!))
+            .Where(t => t.IsTaskGroup
+                || (!string.IsNullOrWhiteSpace(t.InterfaceItem?.Entry)
+                    && ViewModels.UsersControls.Settings.AddTaskDialogViewModel.SpecialActionNames.Contains(t.InterfaceItem.Entry!)))
             .ToList();
 
         // 使用 TasksSource 作为模板，保证从 interface 原始定义克隆任务。
@@ -2946,7 +3009,7 @@ public partial class TaskQueueViewModel : ViewModelBase, IDisposable
         var currentControllerName = GetCurrentControllerName();
         foreach (var task in TaskItemViewModels)
         {
-            if (!task.IsResourceOptionItem)
+            if (!task.IsTaskGroup && !task.IsResourceOptionItem)
             {
                 task.UpdateResourceSupport(resourceName);
                 task.UpdateControllerSupport(currentControllerName);

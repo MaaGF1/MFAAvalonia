@@ -1,4 +1,4 @@
-using MFAAvalonia.Configuration;
+﻿using MFAAvalonia.Configuration;
 using MFAAvalonia.Helper;
 using MFAAvalonia.Helper.ValueType;
 using MFAAvalonia.ViewModels.Other;
@@ -344,6 +344,12 @@ public class TaskLoader(MaaInterface? maaInterface, TaskQueueViewModel taskQueue
 
         foreach (var oldItem in drags)
         {
+            if (oldItem.IsTaskGroup)
+            {
+                updateList.Add(oldItem);
+                continue;
+            }
+
             var key = (oldItem.InterfaceItem?.Name, oldItem.InterfaceItem?.Entry);
 
             if (taskDict.TryGetValue(key, out var exact))
@@ -749,6 +755,7 @@ public class TaskLoader(MaaInterface? maaInterface, TaskQueueViewModel taskQueue
 
             // 根据当前资源更新任务的可见性
             taskQueueViewModel.UpdateTasksForResource(currentResourceName);
+            taskQueueViewModel.RefreshTaskGroupLayout();
         });
     }
 
