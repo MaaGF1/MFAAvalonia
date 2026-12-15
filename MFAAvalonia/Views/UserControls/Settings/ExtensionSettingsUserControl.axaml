@@ -27,7 +27,7 @@
                 <TextBlock
                     FontSize="13"
                     Opacity="0.75"
-                    Text="以下扩展功能均为测试性功能，可能涉及向游戏进程注入代码、修改游戏内存数据，或强制结束并重启游戏，存在导致游戏闪退、卡死、数据异常或账号风险的可能。首次启用任一功能前，需要阅读并同意免责声明。"
+                    Text="以下扩展功能均为测试性功能，可能涉及辅助操作、强制结束并重启游戏等行为，存在导致游戏闪退、卡死、数据异常或账号风险的可能。首次启用任一功能前，需要阅读并同意免责声明。"
                     TextWrapping="Wrap" />
                 <TextBlock
                     FontSize="13"
@@ -94,7 +94,7 @@
                         <TextBlock
                             FontSize="16"
                             FontWeight="SemiBold"
-                            Text="变速（Speedhack）（测试性功能）" />
+                            Text="变速（测试性功能）" />
                         <TextBlock
                             FontSize="13"
                             Opacity="0.7"
