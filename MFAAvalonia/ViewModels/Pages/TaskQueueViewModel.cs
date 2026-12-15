@@ -383,6 +383,17 @@ public partial class TaskQueueViewModel : ViewModelBase, IDisposable
     {
         if (value == null) return;
 
+        // 初始化/同步阶段（interface 尚未加载完成时）不应覆盖用户已保存的控制器名称，
+        // 否则像“桌面端-后台点击(需Luna)”这类同名类型控制器会在下次启动被重置为第一个同类控制器。
+        if (_isSyncing)
+        {
+            if (value.ControllerType != CurrentController)
+            {
+                CurrentController = value.ControllerType;
+            }
+            return;
+        }
+
         _savedControllerName = value.Name;
         Processor.InstanceConfiguration.SetValue(ConfigurationKeys.CurrentControllerName, value.Name ?? string.Empty);
 

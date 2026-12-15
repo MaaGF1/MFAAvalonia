@@ -1,4 +1,4 @@
-using MFAAvalonia.Extensions.MaaFW;
+﻿using MFAAvalonia.Extensions.MaaFW;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -49,15 +49,60 @@ public static class AdminHelper
         if (!OperatingSystem.IsWindows())
             return null;
 
+        nint processHandle = nint.Zero;
         try
         {
-            var process = Process.GetProcessById(processId);
-            return IsProcessRunningAsAdministrator(process);
+            // PROCESS_QUERY_LIMITED_INFORMATION 允许低权限进程查询高完整性进程的基本信息，
+            // 而 process.Handle 会申请过大的权限导致跨权限级别时“拒绝访问”。
+            processHandle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, processId);
+            if (processHandle == nint.Zero)
+            {
+                LoggerHelper.Warning($"检查进程 {processId} 管理员权限失败：无法打开进程句柄（错误 {Marshal.GetLastWin32Error()}）");
+                return null;
+            }
+
+            if (!OpenProcessToken(processHandle, TOKEN_QUERY, out var tokenHandle))
+            {
+                LoggerHelper.Warning($"无法打开进程 {processId} 的令牌");
+                return null;
+            }
+
+            try
+            {
+                var elevation = new TOKEN_ELEVATION();
+                var elevationSize = Marshal.SizeOf(elevation);
+                var elevationPtr = Marshal.AllocHGlobal(elevationSize);
+
+                try
+                {
+                    if (GetTokenInformation(tokenHandle, TOKEN_INFORMATION_CLASS.TokenElevation,
+                        elevationPtr, elevationSize, out _))
+                    {
+                        elevation = Marshal.PtrToStructure<TOKEN_ELEVATION>(elevationPtr);
+                        return elevation.TokenIsElevated != 0;
+                    }
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(elevationPtr);
+                }
+
+                return null;
+            }
+            finally
+            {
+                CloseHandle(tokenHandle);
+            }
         }
         catch (Exception ex)
         {
             LoggerHelper.Warning($"检查进程 {processId} 管理员权限失败: {ex.Message}");
             return null;
+        }
+        finally
+        {
+            if (processHandle != nint.Zero)
+                CloseHandle(processHandle);
         }
     }
 
@@ -74,39 +119,7 @@ public static class AdminHelper
 
         try
         {
-            var processHandle = process.Handle;
-            if (!OpenProcessToken(processHandle, TOKEN_QUERY, out var tokenHandle))
-            {
-                LoggerHelper.Warning($"无法打开进程 {process.Id} 的令牌");
-                return null;
-            }
-
-            try
-            {
-                // 检查令牌是否已提升
-                var elevation = new TOKEN_ELEVATION();
-                var elevationSize = Marshal.SizeOf(elevation);
-                var elevationPtr = Marshal.AllocHGlobal(elevationSize);
-
-                try
-                {
-                    if (GetTokenInformation(tokenHandle, TOKEN_INFORMATION_CLASS.TokenElevation,
-                        elevationPtr, elevationSize, out _))
-                    {
-                        elevation = Marshal.PtrToStructure<TOKEN_ELEVATION>(elevationPtr);return elevation.TokenIsElevated != 0;
-                    }
-                }
-                finally
-                {
-                    Marshal.FreeHGlobal(elevationPtr);
-                }
-
-                return null;
-            }
-            finally
-            {
-                CloseHandle(tokenHandle);
-            }
+            return IsProcessRunningAsAdministrator(process.Id);
         }
         catch (Exception ex)
         {
@@ -214,6 +227,11 @@ public static class AdminHelper
     #region Windows API声明
 
     private const uint TOKEN_QUERY = 0x0008;
+    private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+    [SupportedOSPlatform("windows")]
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern nint OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);
 
     [SupportedOSPlatform("windows")]
     [DllImport("advapi32.dll", SetLastError = true)]

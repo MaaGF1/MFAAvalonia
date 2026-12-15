@@ -4912,30 +4912,49 @@ public class MaaProcessor
         if (controllerType != MaaControllerTypes.Win32 && controllerType != MaaControllerTypes.Gamepad)
             return true;
 
+        // 同一类型下可能有多个控制器（如 Desktop 与 桌面端-后台点击(需Luna)），优先按当前选中的控制器名称匹配
+        var controllerName = ViewModel?.GetCurrentControllerName();
         var controllerConfig = Interface?.Controller?.FirstOrDefault(c =>
-            c.Type != null && c.Type.Equals(controllerType.ToJsonKey(), StringComparison.OrdinalIgnoreCase));
+                !string.IsNullOrWhiteSpace(controllerName)
+                && c.Name?.Equals(controllerName, StringComparison.OrdinalIgnoreCase) == true)
+            ?? Interface?.Controller?.FirstOrDefault(c =>
+                c.Type != null && c.Type.Equals(controllerType.ToJsonKey(), StringComparison.OrdinalIgnoreCase));
 
         // 如果配置了 permission_required，当前进程（承载 MaaFW）必须以管理员身份运行
-        if (controllerConfig?.PermissionRequired == true)
+        var requiresAdmin = controllerConfig?.PermissionRequired == true;
+
+        // Win32 后台点击/截图（PostMessage + PrintWindow 等非 Seize 输入）依赖跨进程操作目标窗口；
+        // 若游戏以管理员权限运行而 MAA 未提权，PrintWindow 会因权限不足返回空图并触发 MaaFW 崩溃。
+        if (!requiresAdmin && controllerType == MaaControllerTypes.Win32)
         {
-            if (!AdminHelper.IsRunningAsAdministrator())
+            var backgroundInput = Config.DesktopWindow.Mouse != Win32InputMethod.Seize
+                || Config.DesktopWindow.KeyBoard != Win32InputMethod.Seize;
+            if (backgroundInput
+                && Config.DesktopWindow.HWnd != nint.Zero
+                && AdminHelper.IsWindowProcessRunningAsAdministrator(Config.DesktopWindow.HWnd) == true)
             {
-                LoggerHelper.Warning($"控制器需要管理员权限，但当前进程未提权：controller={controllerType}, permissionRequired=true");
-                DispatcherHelper.RunOnMainThread(() =>
-                {
-                    Instances.DialogManager.CreateDialog()
-                        .OfType(NotificationType.Error)
-                        .WithContent(LangKeys.AdminPermissionRequiredDetail.ToLocalization())
-                        .WithActionButton(LangKeys.Restart.ToLocalization(), _ =>
-                        {
-                            if (AdminHelper.RestartAsAdministrator())
-                                Instances.ShutdownApplication();
-                        }, true)
-                        .WithActionButton(LangKeys.ButtonCancel.ToLocalization(), _ => { }, true, "Outline")
-                        .TryShow();
-                });
-                return false;
+                LoggerHelper.Warning("目标窗口以管理员权限运行，后台点击/截图需要 MAA 以管理员身份运行");
+                requiresAdmin = true;
             }
+        }
+
+        if (requiresAdmin && !AdminHelper.IsRunningAsAdministrator())
+        {
+            LoggerHelper.Warning($"控制器需要管理员权限，但当前进程未提权：controller={controllerType}, permissionRequired={controllerConfig?.PermissionRequired == true}");
+            DispatcherHelper.RunOnMainThread(() =>
+            {
+                Instances.DialogManager.CreateDialog()
+                    .OfType(NotificationType.Error)
+                    .WithContent(LangKeys.AdminPermissionRequiredDetail.ToLocalization())
+                    .WithActionButton(LangKeys.Restart.ToLocalization(), _ =>
+                    {
+                        if (AdminHelper.RestartAsAdministrator())
+                            Instances.ShutdownApplication();
+                    }, true)
+                    .WithActionButton(LangKeys.ButtonCancel.ToLocalization(), _ => { }, true, "Outline")
+                    .TryShow();
+            });
+            return false;
         }
 
         return true;
