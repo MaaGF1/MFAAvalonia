@@ -31,6 +31,10 @@ sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // 句柄看护的重启助手模式：等待旧 GUI 退出后启动游戏，再以 --autostart 拉起新 GUI。
+        if (GameWatchdogRestartHelper.TryRun(args))
+            return;
+
         // 快速识别参数：用于更新时判断该可执行文件是否为 MFAAvalonia
         if (args.Length > 0 && args[0] == "--identify")
         {

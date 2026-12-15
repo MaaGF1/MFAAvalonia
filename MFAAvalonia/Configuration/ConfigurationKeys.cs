@@ -70,6 +70,13 @@ public static class ConfigurationKeys
     public const string EnableSpeedhack = "Extensions.Speedhack.Enabled";
     public const string SpeedhackAutoMode = "Extensions.Speedhack.AutoMode";
     public const string SpeedhackManualSpeed = "Extensions.Speedhack.ManualSpeed";
+    public const string EnableWatchdog = "Extensions.Watchdog.Enabled";
+    public const string WatchdogSoftThreshold = "Extensions.Watchdog.SoftThreshold";
+    public const string WatchdogHardThreshold = "Extensions.Watchdog.HardThreshold";
+    public const string WatchdogCheckInterval = "Extensions.Watchdog.CheckInterval";
+    public const string WatchdogStopWaitMs = "Extensions.Watchdog.StopWaitMs";
+    public const string WatchdogCompleteNodes = "Extensions.Watchdog.CompleteNodes";
+    public const string WatchdogGamePath = "Extensions.Watchdog.GamePath";
 
     #endregion
 

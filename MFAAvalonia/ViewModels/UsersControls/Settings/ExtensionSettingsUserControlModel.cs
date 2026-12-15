@@ -5,7 +5,7 @@ using MFAAvalonia.Helper;
 namespace MFAAvalonia.ViewModels.UsersControls.Settings;
 
 /// <summary>
-/// “扩展功能”页：管理内置的后台点击与变速。
+/// “扩展功能”页：管理内置的后台点击、变速与句柄看护。
 /// </summary>
 public partial class ExtensionSettingsUserControlModel : ViewModelBase
 {
@@ -18,7 +18,9 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
         {
             _statusHooked = true;
             ExtensionProcessManager.StatusChanged += OnExtensionStatusChanged;
+            GameWatchdogService.StatusChanged += OnExtensionStatusChanged;
         }
+        ApplyWatchdogConfiguration(false);
         RefreshStatus();
     }
 
@@ -149,6 +151,138 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
 
     #endregion
 
+    #region 句柄看护（自动重启游戏）
+
+    [ObservableProperty]
+    private bool _watchdogEnabled =
+        ConfigurationManager.Current.GetValue(ConfigurationKeys.EnableWatchdog, false);
+
+    [ObservableProperty]
+    private double _watchdogSoftThreshold =
+        ConfigurationManager.Current.GetValue(ConfigurationKeys.WatchdogSoftThreshold, 60000);
+
+    [ObservableProperty]
+    private double _watchdogHardThreshold =
+        ConfigurationManager.Current.GetValue(ConfigurationKeys.WatchdogHardThreshold, 100000);
+
+    [ObservableProperty]
+    private double _watchdogCheckInterval =
+        ConfigurationManager.Current.GetValue(ConfigurationKeys.WatchdogCheckInterval, 30);
+
+    [ObservableProperty]
+    private string _watchdogCompleteNodes =
+        ConfigurationManager.Current.GetValue(ConfigurationKeys.WatchdogCompleteNodes,
+            "134重置_再次作战,81N重置_重新作战,跑步机_再次作战,ad逃亡_结束回合1,灰域_确认切换");
+
+    partial void OnWatchdogEnabledChanged(bool value)
+    {
+        if (_isSyncing) return;
+        ConfigurationManager.Current.SetValue(ConfigurationKeys.EnableWatchdog, value);
+        ApplyWatchdogConfiguration(true);
+        RefreshStatus();
+    }
+
+    partial void OnWatchdogSoftThresholdChanged(double value)
+    {
+        if (_isSyncing) return;
+        var normalized = NormalizeThreshold(value, 60000);
+        if (System.Math.Abs(normalized - WatchdogSoftThreshold) > 0.0001)
+        {
+            _isSyncing = true;
+            try
+            {
+                WatchdogSoftThreshold = normalized;
+            }
+            finally
+            {
+                _isSyncing = false;
+            }
+        }
+        ConfigurationManager.Current.SetValue(ConfigurationKeys.WatchdogSoftThreshold, (int)normalized);
+        if (WatchdogEnabled) ApplyWatchdogConfiguration(false);
+        RefreshStatus();
+    }
+
+    partial void OnWatchdogHardThresholdChanged(double value)
+    {
+        if (_isSyncing) return;
+        var normalized = NormalizeThreshold(value, 0);
+        if (System.Math.Abs(normalized - WatchdogHardThreshold) > 0.0001)
+        {
+            _isSyncing = true;
+            try
+            {
+                WatchdogHardThreshold = normalized;
+            }
+            finally
+            {
+                _isSyncing = false;
+            }
+        }
+        ConfigurationManager.Current.SetValue(ConfigurationKeys.WatchdogHardThreshold, (int)normalized);
+        if (WatchdogEnabled) ApplyWatchdogConfiguration(false);
+        RefreshStatus();
+    }
+
+    partial void OnWatchdogCheckIntervalChanged(double value)
+    {
+        if (_isSyncing) return;
+        var normalized = System.Math.Round(System.Math.Clamp(value, 2, 3600), 0);
+        if (System.Math.Abs(normalized - WatchdogCheckInterval) > 0.0001)
+        {
+            _isSyncing = true;
+            try
+            {
+                WatchdogCheckInterval = normalized;
+            }
+            finally
+            {
+                _isSyncing = false;
+            }
+        }
+        ConfigurationManager.Current.SetValue(ConfigurationKeys.WatchdogCheckInterval, (int)normalized);
+        if (WatchdogEnabled) ApplyWatchdogConfiguration(false);
+        RefreshStatus();
+    }
+
+    partial void OnWatchdogCompleteNodesChanged(string value)
+    {
+        if (_isSyncing) return;
+        var normalized = value ?? string.Empty;
+        ConfigurationManager.Current.SetValue(ConfigurationKeys.WatchdogCompleteNodes, normalized);
+        if (WatchdogEnabled) ApplyWatchdogConfiguration(false);
+        RefreshStatus();
+    }
+
+    private static double NormalizeThreshold(double value, double minimum)
+    {
+        if (double.IsNaN(value) || double.IsInfinity(value))
+            return minimum;
+        return System.Math.Round(System.Math.Clamp(value, minimum, 10000000), 0);
+    }
+
+    private void ApplyWatchdogConfiguration(bool showToast)
+    {
+        try
+        {
+            if (!WatchdogEnabled)
+            {
+                GameWatchdogService.Stop();
+                return;
+            }
+
+            if (!GameWatchdogService.Start(out var error) && showToast && !string.IsNullOrWhiteSpace(error))
+                ToastHelper.Warn("句柄看护未启动", error);
+        }
+        catch (System.Exception ex)
+        {
+            if (showToast)
+                ToastHelper.Warn("句柄看护未启动", ex.Message);
+        }
+    }
+
+    #endregion
+
     #region 状态显示
 
     [ObservableProperty]
@@ -156,6 +290,12 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
 
     [ObservableProperty]
     private string _speedhackStatus = ExtensionProcessManager.SpeedhackStatusText;
+
+    [ObservableProperty]
+    private string _watchdogStatus = GameWatchdogService.StatusText;
+
+    [ObservableProperty]
+    private string _watchdogGamePathHint = string.Empty;
 
     [ObservableProperty]
     private string _lunaComponentHint = ExtensionProcessManager.LunaAvailable
@@ -179,11 +319,18 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
             SpeedhackEnabled = ConfigurationManager.Current.GetValue(ConfigurationKeys.EnableSpeedhack, false);
             SpeedhackAutoMode = ConfigurationManager.Current.GetValue(ConfigurationKeys.SpeedhackAutoMode, true);
             SpeedhackManualSpeed = ConfigurationManager.Current.GetValue(ConfigurationKeys.SpeedhackManualSpeed, 10.0);
+            WatchdogEnabled = ConfigurationManager.Current.GetValue(ConfigurationKeys.EnableWatchdog, false);
+            WatchdogSoftThreshold = ConfigurationManager.Current.GetValue(ConfigurationKeys.WatchdogSoftThreshold, 60000);
+            WatchdogHardThreshold = ConfigurationManager.Current.GetValue(ConfigurationKeys.WatchdogHardThreshold, 100000);
+            WatchdogCheckInterval = ConfigurationManager.Current.GetValue(ConfigurationKeys.WatchdogCheckInterval, 30);
+            WatchdogCompleteNodes = ConfigurationManager.Current.GetValue(ConfigurationKeys.WatchdogCompleteNodes,
+                "134重置_再次作战,81N重置_重新作战,跑步机_再次作战,ad逃亡_结束回合1,灰域_确认切换");
         }
         finally
         {
             _isSyncing = false;
         }
+        ApplyWatchdogConfiguration(false);
         RefreshStatus();
     }
 
@@ -196,6 +343,11 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
     {
         LunaStatus = ExtensionProcessManager.LunaStatusText;
         SpeedhackStatus = ExtensionProcessManager.SpeedhackStatusText;
+        WatchdogStatus = GameWatchdogService.StatusText;
+        var gamePath = GameWatchdogService.DetectedGamePath;
+        WatchdogGamePathHint = string.IsNullOrWhiteSpace(gamePath)
+            ? "尚未记录游戏路径；触发重启时会自动从运行中的游戏进程获取，也可在配置中手动填写 Extensions.Watchdog.GamePath。"
+            : $"游戏路径：{gamePath}";
         LunaComponentHint = ExtensionProcessManager.LunaAvailable
             ? "已检测到 luna.exe"
             : "仅 Luna 发行包内置 luna.exe；标准包/Agent 包不会启动该功能。";

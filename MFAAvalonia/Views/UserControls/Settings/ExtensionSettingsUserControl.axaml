@@ -156,5 +156,140 @@
                 </Border>
             </StackPanel>
         </suki:GlassCard>
+
+        <!-- 句柄看护 -->
+        <suki:GlassCard Padding="25,15,25,15">
+            <StackPanel Spacing="12">
+                <DockPanel>
+                    <ToggleSwitch
+                        Classes="Switch"
+                        DockPanel.Dock="Right"
+                        IsChecked="{Binding WatchdogEnabled}"
+                        VerticalAlignment="Top" />
+                    <StackPanel HorizontalAlignment="Left" Spacing="4">
+                        <TextBlock
+                            FontSize="16"
+                            FontWeight="SemiBold"
+                            Text="句柄看护（自动重启游戏）" />
+                        <TextBlock
+                            FontSize="13"
+                            Opacity="0.7"
+                            Text="监控游戏句柄数。达到软阈值后等待 MAA 日志出现指定完成节点，然后停止任务、结束游戏与 MFA 并自动重启；达到硬阈值直接重启。重启后会自动以 --autostart 拉起当前实例继续任务。需要以管理员身份运行 MFA（与游戏权限一致）。"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+
+                <DockPanel>
+                    <NumericUpDown
+                        DockPanel.Dock="Right"
+                        FormatString="0"
+                        HorizontalAlignment="Center"
+                        Increment="1000"
+                        Maximum="500000"
+                        Minimum="100"
+                        Value="{Binding WatchdogSoftThreshold}"
+                        Width="160" />
+                    <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" Spacing="4">
+                        <TextBlock
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            Text="软阈值（句柄数）" />
+                        <TextBlock
+                            FontSize="13"
+                            Opacity="0.7"
+                            Text="默认 60000；达到后等待完成节点再重启。"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+
+                <DockPanel>
+                    <NumericUpDown
+                        DockPanel.Dock="Right"
+                        FormatString="0"
+                        HorizontalAlignment="Center"
+                        Increment="1000"
+                        Maximum="500000"
+                        Minimum="0"
+                        Value="{Binding WatchdogHardThreshold}"
+                        Width="160" />
+                    <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" Spacing="4">
+                        <TextBlock
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            Text="硬阈值（句柄数）" />
+                        <TextBlock
+                            FontSize="13"
+                            Opacity="0.7"
+                            Text="默认 100000；达到后不再等待节点，立即重启；填 0 关闭硬阈值。"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+
+                <DockPanel>
+                    <NumericUpDown
+                        DockPanel.Dock="Right"
+                        FormatString="0"
+                        HorizontalAlignment="Center"
+                        Increment="5"
+                        Maximum="3600"
+                        Minimum="2"
+                        Value="{Binding WatchdogCheckInterval}"
+                        Width="160" />
+                    <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" Spacing="4">
+                        <TextBlock
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            Text="句柄采样间隔（秒）" />
+                        <TextBlock
+                            FontSize="13"
+                            Opacity="0.7"
+                            Text="默认 30 秒。"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock
+                        FontSize="15"
+                        FontWeight="SemiBold"
+                        Text="完成节点（逗号分隔）" />
+                    <TextBox
+                        AcceptsReturn="False"
+                        Text="{Binding WatchdogCompleteNodes}"
+                        Watermark="134重置_再次作战,81N重置_重新作战" />
+                    <TextBlock
+                        FontSize="13"
+                        Opacity="0.7"
+                        Text="句柄达到软阈值后，等待 MAA 日志中实际执行到这些节点之一再停止任务，避免打断当前这一轮。"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+
+                <Border
+                    Background="{DynamicResource SukiBackground}"
+                    CornerRadius="{DynamicResource MediumCornerRadius}"
+                    Padding="14,10">
+                    <StackPanel Spacing="4">
+                        <TextBlock
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Text="运行状态" />
+                        <TextBlock
+                            FontSize="13"
+                            Text="{Binding WatchdogStatus}"
+                            TextWrapping="Wrap" />
+                        <TextBlock
+                            FontSize="12"
+                            Opacity="0.65"
+                            Text="{Binding WatchdogGamePathHint}"
+                            TextWrapping="Wrap" />
+                        <TextBlock
+                            FontSize="12"
+                            Opacity="0.65"
+                            Text="重启过程日志：watchdog_restart.log；主日志关键字：[句柄看护]。"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </suki:GlassCard>
     </StackPanel>
 </UserControl>

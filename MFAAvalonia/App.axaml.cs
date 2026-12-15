@@ -226,6 +226,7 @@ public partial class App : Application
 
                 TrayIconManager.InitializeTrayIcon(this, Instances.RootView, Instances.RootViewModel);
                 ExtensionProcessManager.RestoreOnStartup();
+                GameWatchdogService.RestoreOnStartup();
 
                 if (GlobalConfiguration.HasFileAccessError)
                 {
@@ -270,6 +271,7 @@ public partial class App : Application
 
                 singleView.MainView = mainView;
                 ExtensionProcessManager.RestoreOnStartup();
+                GameWatchdogService.RestoreOnStartup();
 
                 if (OperatingSystem.IsAndroid())
                 {
@@ -307,6 +309,15 @@ public partial class App : Application
     private void OnShutdownRequested(object sender, ShutdownRequestedEventArgs e)
     {
         // 先回收扩展伴随进程；变速 worker 会在此阶段恢复游戏 1.0x
+        try
+        {
+            GameWatchdogService.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            LoggerHelper.Warning($"关闭句柄看护时发生错误: {ex.Message}");
+        }
+
         try
         {
             ExtensionProcessManager.ShutdownAll();
