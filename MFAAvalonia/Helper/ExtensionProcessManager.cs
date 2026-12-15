@@ -200,6 +200,7 @@ public static class ExtensionProcessManager
             }
             else
             {
+                TerminateStaleLunaProcesses();
                 try
                 {
                     var psi = new ProcessStartInfo
@@ -683,6 +684,57 @@ public static class ExtensionProcessManager
         catch
         {
             return -1;
+        }
+    }
+
+    private static void TerminateStaleLunaProcesses()
+    {
+        // 上一次异常退出/重复启动可能残留 luna.exe。多个守护进程同时注入
+        // 会叠加多套 Frida Hook，旧脚本的 fakePos 仍是 (0,0)，导致后台点击
+        // 全部落到窗口左上角，因此启动新守护进程前先清理同路径的残留进程。
+        try
+        {
+            var expectedPath = Path.GetFullPath(LunaExePath);
+            foreach (var process in Process.GetProcessesByName("luna"))
+            {
+                try
+                {
+                    if (ReferenceEquals(process, _lunaProcess))
+                    {
+                        TryDispose(process);
+                        continue;
+                    }
+
+                    string? processPath = null;
+                    try
+                    {
+                        processPath = process.MainModule?.FileName;
+                    }
+                    catch
+                    {
+                        // 无法读取路径（例如更高权限的进程）时，仅按同名进程处理
+                    }
+
+                    if (!string.IsNullOrEmpty(processPath)
+                        && !string.Equals(Path.GetFullPath(processPath), expectedPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        TryDispose(process);
+                        continue;
+                    }
+
+                    LoggerHelper.Info($"[扩展] 发现残留 Luna 守护进程 PID={process.Id}，正在结束以避免重复注入");
+                    KillProcess(process, 1500);
+                }
+                catch (Exception ex)
+                {
+                    LoggerHelper.Warning($"[扩展] 清理残留 Luna 进程失败: {ex.Message}");
+                    TryDispose(process);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            LoggerHelper.Warning($"[扩展] 清理残留 Luna 进程失败: {ex.Message}");
         }
     }
 

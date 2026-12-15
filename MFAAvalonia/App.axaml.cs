@@ -225,8 +225,11 @@ public partial class App : Application
                 desktop.MainWindow = window;
 
                 TrayIconManager.InitializeTrayIcon(this, Instances.RootView, Instances.RootViewModel);
-                ExtensionProcessManager.RestoreOnStartup();
-                GameWatchdogService.RestoreOnStartup();
+                if (AppRuntime.IsNewInstance)
+                {
+                    ExtensionProcessManager.RestoreOnStartup();
+                    GameWatchdogService.RestoreOnStartup();
+                }
 
                 if (GlobalConfiguration.HasFileAccessError)
                 {
@@ -270,8 +273,11 @@ public partial class App : Application
                 var mainView = views.CreateView<RootViewModel>(Services);
 
                 singleView.MainView = mainView;
-                ExtensionProcessManager.RestoreOnStartup();
-                GameWatchdogService.RestoreOnStartup();
+                if (AppRuntime.IsNewInstance)
+                {
+                    ExtensionProcessManager.RestoreOnStartup();
+                    GameWatchdogService.RestoreOnStartup();
+                }
 
                 if (OperatingSystem.IsAndroid())
                 {

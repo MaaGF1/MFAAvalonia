@@ -5,6 +5,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Principal;
+using System.Threading;
 
 namespace MFAAvalonia.Helper;
 
@@ -149,9 +150,63 @@ public static class AdminHelper
     }
 
     /// <summary>
+    /// 管理员重启助手模式：等待旧实例完全退出后再以管理员身份启动主程序，
+    /// 避免旧进程仍持有单实例互斥锁时新实例弹出“同一路径下只能启动一个实例！”。
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    public static bool TryRunRestartHelper(string[] args)
+    {
+        if (!OperatingSystem.IsWindows())
+            return false;
+        if (args.Length < 2 || !string.Equals(args[0], RestartAsAdminHelperArg, StringComparison.Ordinal))
+            return false;
+
+        int.TryParse(args[1], out var parentPid);
+        if (parentPid > 0)
+        {
+            try
+            {
+                using var parent = Process.GetProcessById(parentPid);
+                if (!parent.HasExited)
+                    parent.WaitForExit(15000);
+            }
+            catch
+            {
+            }
+        }
+
+        // 给旧进程释放互斥锁、关闭命令管道留一点余量
+        Thread.Sleep(400);
+
+        try
+        {
+            var exePath = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(exePath))
+            {
+                var startInfo = new ProcessStartInfo
+                {
+                    FileName = exePath,
+                    UseShellExecute = true,
+                    Verb = "runas",
+                    WorkingDirectory = AppContext.BaseDirectory
+                };
+                Process.Start(startInfo);
+            }
+        }
+        catch
+        {
+            // 用户取消 UAC 或启动失败时保持静默：旧实例此时已退出
+        }
+
+        return true;
+    }
+
+    private const string RestartAsAdminHelperArg = "--restart-as-admin-helper";
+
+    /// <summary>
     /// 以管理员身份重启当前应用程序
     /// </summary>
-    /// <returns>如果成功启动新进程则返回 true</returns>
+    /// <returns>如果成功启动重启助手则返回 true</returns>
     [SupportedOSPlatform("windows")]
     public static bool RestartAsAdministrator()
     {
@@ -167,16 +222,20 @@ public static class AdminHelper
                 return false;
             }
 
-            var startInfo = new ProcessStartInfo
+            // 启动一个同路径的普通权限助手进程，由它等待当前实例退出后再
+            // 通过 runas 拉起管理员实例，避免两个实例短时间内同时存在。
+            var helperInfo = new ProcessStartInfo
             {
                 FileName = exePath,
-                UseShellExecute = true,
-                Verb = "runas", // 请求管理员权限
+                UseShellExecute = false,
+                CreateNoWindow = true,
                 WorkingDirectory = AppContext.BaseDirectory
             };
+            helperInfo.ArgumentList.Add(RestartAsAdminHelperArg);
+            helperInfo.ArgumentList.Add(Environment.ProcessId.ToString());
 
-            var process = Process.Start(startInfo);
-            return process != null;
+            var helper = Process.Start(helperInfo);
+            return helper != null;
         }
         catch (Exception ex)
         {

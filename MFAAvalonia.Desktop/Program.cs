@@ -31,6 +31,10 @@ sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // 管理员重启助手模式：等待旧 GUI 退出后再通过 runas 拉起新实例。
+        if (AdminHelper.TryRunRestartHelper(args))
+            return;
+
         // 句柄看护的重启助手模式：等待旧 GUI 退出后启动游戏，再以 --autostart 拉起新 GUI。
         if (GameWatchdogRestartHelper.TryRun(args))
             return;
