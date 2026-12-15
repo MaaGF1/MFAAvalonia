@@ -15,11 +15,27 @@
         <settings:ExtensionSettingsUserControlModel />
     </Design.DataContext>
     <StackPanel Spacing="15">
-        <TextBlock
-            FontSize="14"
-            Opacity="0.7"
-            Text="以下增强功能由 MFAAvalonia 直接托管：随 GUI 启动，退出时自动回收；无需再手动运行启动脚本。"
-            TextWrapping="Wrap" />
+        <Border
+            Background="{DynamicResource SukiBackground}"
+            CornerRadius="{DynamicResource MediumCornerRadius}"
+            Padding="16,12">
+            <StackPanel Spacing="6">
+                <TextBlock
+                    FontSize="14"
+                    FontWeight="SemiBold"
+                    Text="测试性功能与免责声明" />
+                <TextBlock
+                    FontSize="13"
+                    Opacity="0.75"
+                    Text="以下扩展功能均为测试性功能，可能涉及向游戏进程注入代码、修改游戏内存数据，或强制结束并重启游戏，存在导致游戏闪退、卡死、数据异常或账号风险的可能。首次启用任一功能前，需要阅读并同意免责声明。"
+                    TextWrapping="Wrap" />
+                <TextBlock
+                    FontSize="13"
+                    Opacity="0.7"
+                    Text="以下增强功能由 MFAAvalonia 直接托管：随 GUI 启动，退出时自动回收；无需再手动运行启动脚本。"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
 
         <!-- 后台点击 -->
         <suki:GlassCard Padding="25,15,25,15">
@@ -34,7 +50,7 @@
                         <TextBlock
                             FontSize="16"
                             FontWeight="SemiBold"
-                            Text="后台点击（Luna）" />
+                            Text="后台点击（Luna）（测试性功能）" />
                         <TextBlock
                             FontSize="13"
                             Opacity="0.7"
@@ -78,7 +94,7 @@
                         <TextBlock
                             FontSize="16"
                             FontWeight="SemiBold"
-                            Text="变速（Speedhack）" />
+                            Text="变速（Speedhack）（测试性功能）" />
                         <TextBlock
                             FontSize="13"
                             Opacity="0.7"
@@ -170,7 +186,7 @@
                         <TextBlock
                             FontSize="16"
                             FontWeight="SemiBold"
-                            Text="句柄看护（自动重启游戏）" />
+                            Text="句柄看护（自动重启游戏）（测试性功能）" />
                         <TextBlock
                             FontSize="13"
                             Opacity="0.7"

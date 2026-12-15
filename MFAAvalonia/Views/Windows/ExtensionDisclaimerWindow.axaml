@@ -1,0 +1,117 @@
+<suki:SukiWindow
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:helper="clr-namespace:MFAAvalonia.Helper"
+    xmlns:suki="https://github.com/kikipoulet/SukiUI"
+    x:Class="MFAAvalonia.Views.Windows.ExtensionDisclaimerWindow"
+    Width="660"
+    Height="600"
+    MinWidth="560"
+    MinHeight="480"
+    Title="测试性功能免责声明"
+    WindowStartupLocation="CenterScreen"
+    CanResize="False"
+    Icon="{Binding Source={x:Static helper:IconHelper.WindowIcon}}"
+    mc:Ignorable="d"
+    d:DesignWidth="660"
+    d:DesignHeight="600">
+    <suki:SukiWindow.LogoContent>
+        <Image
+            Height="25"
+            Source="{x:Static helper:IconHelper.Icon}"
+            Stretch="Uniform"
+            Width="25" />
+    </suki:SukiWindow.LogoContent>
+    <LayoutTransformControl LayoutTransform="{Binding ScaleTransform, Source={x:Static helper:FontService.Instance}}">
+        <Grid RowDefinitions="Auto,*,Auto" Margin="24,14,24,18">
+            <StackPanel Grid.Row="0" Spacing="6" Margin="0,0,0,12">
+                <TextBlock
+                    FontSize="20"
+                    FontWeight="Bold"
+                    Text="测试性功能免责声明" />
+                <TextBlock
+                    FontSize="13"
+                    Opacity="0.75"
+                    Text="启用扩展功能前，请仔细阅读并确认以下内容："
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
+            <Border
+                Grid.Row="1"
+                Background="{DynamicResource SukiBackground}"
+                CornerRadius="8"
+                Padding="16,12">
+                <ScrollViewer
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="12">
+                        <StackPanel Spacing="4">
+                            <TextBlock
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Text="一、功能性质" />
+                            <TextBlock
+                                FontSize="13"
+                                LineHeight="21"
+                                Text="扩展功能中的后台点击（Luna）、变速（Speedhack）、句柄看护（自动重启游戏）等均为测试性功能，不属于稳定版功能，可能随游戏或框架更新随时失效，也可能存在尚未发现的问题。"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Text="二、涉及的操作与风险" />
+                            <TextBlock
+                                FontSize="13"
+                                LineHeight="21"
+                                Text="上述功能可能涉及向游戏进程注入代码、修改游戏内存数据、读取或写入游戏界面，或强制结束并重启游戏及本程序。由于游戏本体可能存在内存泄漏或兼容性问题，使用后可能出现游戏闪退、卡死、战斗或结算异常、账号数据异常，甚至被判定违反游戏用户协议等风险。"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Text="三、使用建议" />
+                            <TextBlock
+                                FontSize="13"
+                                LineHeight="21"
+                                Text="请在充分了解风险后自行决定是否启用，并自行承担由此产生的一切后果。建议启用前备份重要数据，不要在重要活动或高价值账号上长时间无人值守运行；如出现异常请立即关闭扩展功能并重启游戏。"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Text="四、免责声明" />
+                            <TextBlock
+                                FontSize="13"
+                                LineHeight="21"
+                                Text="作者与发布者不对因使用或无法使用上述测试性功能而导致的任何直接或间接损失（包括但不限于账号处罚、数据丢失、进度损失）承担责任。点击“同意并继续”即表示您已阅读、理解并同意本免责声明；点击“不同意”将不会启用任何扩展功能。"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <StackPanel
+                Grid.Row="2"
+                Orientation="Horizontal"
+                HorizontalAlignment="Right"
+                Spacing="12"
+                Margin="0,16,0,0">
+                <Button
+                    Classes="Basic"
+                    Click="Decline_Click"
+                    Content="不同意"
+                    Padding="18,8" />
+                <Button
+                    Classes="Primary"
+                    Click="Agree_Click"
+                    Content="同意并继续"
+                    Padding="18,8" />
+            </StackPanel>
+        </Grid>
+    </LayoutTransformControl>
+</suki:SukiWindow>

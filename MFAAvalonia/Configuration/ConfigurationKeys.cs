@@ -66,6 +66,7 @@ public static class ConfigurationKeys
 
     #region 扩展功能
 
+    public const string ExtensionDisclaimerAccepted = "Extensions.DisclaimerAccepted";
     public const string EnableLunaBackground = "Extensions.LunaBackground";
     public const string EnableSpeedhack = "Extensions.Speedhack.Enabled";
     public const string SpeedhackAutoMode = "Extensions.Speedhack.AutoMode";

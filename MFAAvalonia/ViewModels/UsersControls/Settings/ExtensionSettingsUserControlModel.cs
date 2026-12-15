@@ -1,6 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using MFAAvalonia.Configuration;
 using MFAAvalonia.Helper;
+using MFAAvalonia.Views.Windows;
+using System;
+using System.Threading.Tasks;
 
 namespace MFAAvalonia.ViewModels.UsersControls.Settings;
 
@@ -11,6 +14,10 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
 {
     private bool _isSyncing;
     private bool _statusHooked;
+    private bool _disclaimerPromptOpen;
+
+    private static bool IsDisclaimerAccepted =>
+        ConfigurationManager.Current.GetValue(ConfigurationKeys.ExtensionDisclaimerAccepted, false);
 
     protected override void Initialize()
     {
@@ -20,9 +27,101 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
             ExtensionProcessManager.StatusChanged += OnExtensionStatusChanged;
             GameWatchdogService.StatusChanged += OnExtensionStatusChanged;
         }
-        ApplyWatchdogConfiguration(false);
+        EnsureDisclaimerState();
         RefreshStatus();
     }
+
+    #region 测试性功能免责声明
+
+    private void EnsureDisclaimerState()
+    {
+        if (IsDisclaimerAccepted)
+        {
+            ApplyWatchdogConfiguration(false);
+            return;
+        }
+
+        var config = ConfigurationManager.Current;
+        var hadEnabled = config.GetValue(ConfigurationKeys.EnableLunaBackground, false)
+                         || config.GetValue(ConfigurationKeys.EnableSpeedhack, false)
+                         || config.GetValue(ConfigurationKeys.EnableWatchdog, false);
+        config.SetValue(ConfigurationKeys.EnableLunaBackground, false);
+        config.SetValue(ConfigurationKeys.EnableSpeedhack, false);
+        config.SetValue(ConfigurationKeys.EnableWatchdog, false);
+
+        _isSyncing = true;
+        try
+        {
+            LunaBackgroundEnabled = false;
+            SpeedhackEnabled = false;
+            WatchdogEnabled = false;
+        }
+        finally
+        {
+            _isSyncing = false;
+        }
+
+        if (hadEnabled)
+            LoggerHelper.Warning("[扩展] 尚未同意测试性功能免责声明，已关闭此前启用的扩展功能");
+
+        try
+        {
+            ExtensionProcessManager.StopLuna();
+            ExtensionProcessManager.StopSpeedhack();
+            GameWatchdogService.Stop();
+        }
+        catch (Exception ex)
+        {
+            LoggerHelper.Warning($"[扩展] 关闭未授权扩展功能时出错: {ex.Message}");
+        }
+    }
+
+    private async Task PromptDisclaimerAndEnableAsync(Action enable)
+    {
+        if (_disclaimerPromptOpen)
+        {
+            ToastHelper.Info("请先完成免责声明确认", "需要先同意测试性功能免责声明后才能启用扩展功能。");
+            return;
+        }
+
+        _disclaimerPromptOpen = true;
+        try
+        {
+            var accepted = await ExtensionDisclaimerWindow.ShowAsync();
+            if (!accepted)
+            {
+                ToastHelper.Info("已取消启用", "未同意免责声明，扩展功能保持关闭。");
+                return;
+            }
+
+            ConfigurationManager.Current.SetValue(ConfigurationKeys.ExtensionDisclaimerAccepted, true);
+            enable();
+        }
+        catch (Exception ex)
+        {
+            LoggerHelper.Warning($"[扩展] 显示免责声明窗口失败: {ex.Message}");
+            ToastHelper.Warn("无法显示免责声明", "未能显示免责声明窗口，扩展功能保持关闭。");
+        }
+        finally
+        {
+            _disclaimerPromptOpen = false;
+        }
+    }
+
+    private void RevertWatchdogToggle()
+    {
+        _isSyncing = true;
+        try
+        {
+            WatchdogEnabled = false;
+        }
+        finally
+        {
+            _isSyncing = false;
+        }
+    }
+
+    #endregion
 
     #region 后台点击（Luna）
 
@@ -33,6 +132,21 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
     partial void OnLunaBackgroundEnabledChanged(bool value)
     {
         if (_isSyncing) return;
+        if (value && !IsDisclaimerAccepted)
+        {
+            SetLunaEnabledWithoutCallbacks(false);
+            _ = PromptDisclaimerAndEnableAsync(() =>
+            {
+                SetLunaEnabledWithoutCallbacks(true);
+                ApplyLunaBackgroundEnabled(true);
+            });
+            return;
+        }
+        ApplyLunaBackgroundEnabled(value);
+    }
+
+    private void ApplyLunaBackgroundEnabled(bool value)
+    {
         ConfigurationManager.Current.SetValue(ConfigurationKeys.EnableLunaBackground, value);
 
         if (value)
@@ -84,6 +198,21 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
     partial void OnSpeedhackEnabledChanged(bool value)
     {
         if (_isSyncing) return;
+        if (value && !IsDisclaimerAccepted)
+        {
+            SetSpeedhackEnabledWithoutCallbacks(false);
+            _ = PromptDisclaimerAndEnableAsync(() =>
+            {
+                SetSpeedhackEnabledWithoutCallbacks(true);
+                ApplySpeedhackEnabled(true);
+            });
+            return;
+        }
+        ApplySpeedhackEnabled(value);
+    }
+
+    private void ApplySpeedhackEnabled(bool value)
+    {
         ConfigurationManager.Current.SetValue(ConfigurationKeys.EnableSpeedhack, value);
 
         if (value)
@@ -177,8 +306,37 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
     partial void OnWatchdogEnabledChanged(bool value)
     {
         if (_isSyncing) return;
+        if (value && !IsDisclaimerAccepted)
+        {
+            RevertWatchdogToggle();
+            _ = PromptDisclaimerAndEnableAsync(() =>
+            {
+                _isSyncing = true;
+                try
+                {
+                    WatchdogEnabled = true;
+                }
+                finally
+                {
+                    _isSyncing = false;
+                }
+                ApplyWatchdogEnabled(true);
+            });
+            return;
+        }
+        ApplyWatchdogEnabled(value);
+    }
+
+    private void ApplyWatchdogEnabled(bool value)
+    {
         ConfigurationManager.Current.SetValue(ConfigurationKeys.EnableWatchdog, value);
-        ApplyWatchdogConfiguration(true);
+        if (!value)
+        {
+            GameWatchdogService.Stop();
+            RefreshStatus();
+            return;
+        }
+        StartWatchdogWithToast(true);
         RefreshStatus();
     }
 
@@ -263,18 +421,22 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
 
     private void ApplyWatchdogConfiguration(bool showToast)
     {
+        if (!WatchdogEnabled)
+        {
+            GameWatchdogService.Stop();
+            return;
+        }
+        StartWatchdogWithToast(showToast);
+    }
+
+    private void StartWatchdogWithToast(bool showToast)
+    {
         try
         {
-            if (!WatchdogEnabled)
-            {
-                GameWatchdogService.Stop();
-                return;
-            }
-
             if (!GameWatchdogService.Start(out var error) && showToast && !string.IsNullOrWhiteSpace(error))
                 ToastHelper.Warn("句柄看护未启动", error);
         }
-        catch (System.Exception ex)
+        catch (Exception ex)
         {
             if (showToast)
                 ToastHelper.Warn("句柄看护未启动", ex.Message);
@@ -330,7 +492,7 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
         {
             _isSyncing = false;
         }
-        ApplyWatchdogConfiguration(false);
+        EnsureDisclaimerState();
         RefreshStatus();
     }
 

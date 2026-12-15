@@ -142,6 +142,17 @@ public static class GameWatchdogService
             return;
         try
         {
+            var config = ConfigurationManager.Current;
+            if (!config.GetValue(ConfigurationKeys.ExtensionDisclaimerAccepted, false))
+            {
+                if (config.GetValue(ConfigurationKeys.EnableWatchdog, false))
+                {
+                    config.SetValue(ConfigurationKeys.EnableWatchdog, false);
+                    LoggerHelper.Warning("[句柄看护] 尚未同意测试性功能免责声明，已关闭句柄看护；请到设置-扩展功能重新启用并同意免责声明");
+                }
+                return;
+            }
+
             if (ConfigurationManager.Current.GetValue(ConfigurationKeys.EnableWatchdog, false))
             {
                 if (!Start(out var error))

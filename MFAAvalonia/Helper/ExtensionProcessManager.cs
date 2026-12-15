@@ -124,6 +124,18 @@ public static class ExtensionProcessManager
             return;
 
         var config = ConfigurationManager.Current;
+        if (!config.GetValue(ConfigurationKeys.ExtensionDisclaimerAccepted, false))
+        {
+            if (config.GetValue(ConfigurationKeys.EnableLunaBackground, false)
+                || config.GetValue(ConfigurationKeys.EnableSpeedhack, false))
+            {
+                config.SetValue(ConfigurationKeys.EnableLunaBackground, false);
+                config.SetValue(ConfigurationKeys.EnableSpeedhack, false);
+                LoggerHelper.Warning("[扩展] 尚未同意测试性功能免责声明，已关闭后台点击与变速；请到设置-扩展功能重新启用并同意免责声明");
+            }
+            return;
+        }
+
         if (config.GetValue(ConfigurationKeys.EnableLunaBackground, false))
         {
             if (!StartLuna(out var error))
