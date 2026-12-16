@@ -19,11 +19,27 @@ public static class ExtensionProcessManager
     private const string StatusPrefix = "@@MAAEXT@@";
     private static readonly object SyncRoot = new();
 
+    // Luna 健康检查：定期 PING 命名管道；连续失败视为无响应，按预算自动重启。
+    private const int LunaHealthIntervalMs = 5000;
+    private const int LunaHealthTimeoutMs = 1500;
+    private const int LunaHealthFailureThreshold = 2;
+    private const int LunaMaxAutoRestarts = 3;
+    private static readonly TimeSpan LunaRestartBudgetWindow = TimeSpan.FromMinutes(10);
+
     private static Process? _lunaProcess;
     private static Process? _speedhackProcess;
     private static StreamWriter? _speedhackInput;
     private static bool _hooksRegistered;
     private static bool _shuttingDown;
+
+    private static Thread? _lunaHealthThread;
+    private static readonly ManualResetEventSlim LunaHealthStopEvent = new(false);
+    private static bool _lunaHealthRunning;
+    private static int _lunaHealthFailures;
+    private static bool _lunaHealthHealthy;
+    private static bool _lunaRestarting;
+    private static int _lunaAutoRestartCount;
+    private static DateTime _lunaAutoRestartWindowStart = DateTime.MinValue;
 
     private static string _lunaDetail = string.Empty;
     private static string _lunaLastError = string.Empty;
@@ -131,9 +147,16 @@ public static class ExtensionProcessManager
             {
                 config.SetValue(ConfigurationKeys.EnableLunaBackground, false);
                 config.SetValue(ConfigurationKeys.EnableSpeedhack, false);
-                LoggerHelper.Warning("[扩展] 尚未同意测试性功能免责声明，已关闭后台点击与变速；请到设置-扩展功能重新启用并同意免责声明");
+                LoggerHelper.Warning("[扩展] 尚未同意实验性功能免责声明，已关闭后台点击与变速；请到设置-实验性功能重新启用并同意免责声明");
             }
             return;
+        }
+
+        if (config.GetValue(ConfigurationKeys.EnableSpeedhack, false)
+            && !config.GetValue(ConfigurationKeys.SpeedhackDisclaimerAccepted, false))
+        {
+            config.SetValue(ConfigurationKeys.EnableSpeedhack, false);
+            LoggerHelper.Warning("[扩展] 尚未确认变速功能风险告知与免责声明，已关闭变速；请到设置-实验性功能重新启用变速并完成确认");
         }
 
         if (config.GetValue(ConfigurationKeys.EnableLunaBackground, false))
@@ -170,7 +193,9 @@ public static class ExtensionProcessManager
         AppDomain.CurrentDomain.ProcessExit += (_, _) => ShutdownAll();
     }
 
-    public static bool StartLuna(out string error)
+    public static bool StartLuna(out string error) => StartLunaCore(out error, false);
+
+    private static bool StartLunaCore(out string error, bool fromAutoRestart)
     {
         error = string.Empty;
         var ok = false;
@@ -191,6 +216,26 @@ public static class ExtensionProcessManager
             }
             if (IsAlive(_lunaProcess))
                 return true;
+
+            if (fromAutoRestart)
+            {
+                // 自动重启期间用户可能已手动关闭/回收：此时放弃启动，避免“关了又起”
+                if (LunaHealthStopEvent.IsSet
+                    || !ConfigurationManager.Current.GetValue(ConfigurationKeys.EnableLunaBackground, false))
+                {
+                    error = "已取消自动重启";
+                    return false;
+                }
+            }
+
+            if (!fromAutoRestart)
+            {
+                // 用户手动开启/恢复启动：重置自动重启预算与健康计数
+                _lunaAutoRestartCount = 0;
+                _lunaAutoRestartWindowStart = DateTime.MinValue;
+                _lunaHealthFailures = 0;
+                _lunaHealthHealthy = false;
+            }
 
             if (!File.Exists(LunaExePath))
             {
@@ -238,8 +283,12 @@ public static class ExtensionProcessManager
                         }
                         else
                         {
-                            _lunaDetail = "运行中（等待游戏并自动注入）";
-                            LoggerHelper.Info($"[扩展] 已启动 Luna 后台点击守护进程 PID={process.Id}");
+                            _lunaDetail = fromAutoRestart
+                                ? $"运行中（已自动重启，PID={process.Id}）"
+                                : "运行中（等待游戏并自动注入）";
+                            LoggerHelper.Info(fromAutoRestart
+                                ? $"[扩展][Luna健康检查] Luna 已自动重启成功（PID={process.Id}），将重新注入游戏"
+                                : $"[扩展] 已启动 Luna 后台点击守护进程 PID={process.Id}");
                             ok = true;
                         }
                     }
@@ -266,17 +315,25 @@ public static class ExtensionProcessManager
 
         if (changed)
             NotifyChanged();
+
+        if (ok)
+            EnsureLunaHealthMonitor();
+
         return ok;
     }
 
     public static void StopLuna()
     {
+        StopLunaHealthMonitor();
+
         Process? process;
         lock (SyncRoot)
         {
             process = _lunaProcess;
             _lunaProcess = null;
             _lunaDetail = string.Empty;
+            _lunaHealthFailures = 0;
+            _lunaHealthHealthy = false;
         }
 
         if (process != null)
@@ -287,12 +344,38 @@ public static class ExtensionProcessManager
         NotifyChanged();
     }
 
+    /// <summary>
+    /// 只结束当前 Luna 守护进程（不修改配置、不停止健康检查线程），供自动重启与一键回收复用。
+    /// 先把 _lunaProcess 置空，确保随后的 Exited 事件不会再次触发自动重启。
+    /// </summary>
+    private static Process? DetachLunaProcess(string reason, bool log)
+    {
+        Process? process;
+        lock (SyncRoot)
+        {
+            process = _lunaProcess;
+            _lunaProcess = null;
+            _lunaDetail = string.Empty;
+            _lunaHealthFailures = 0;
+            _lunaHealthHealthy = false;
+        }
+
+        if (process != null)
+        {
+            if (log)
+                LoggerHelper.Info($"[扩展] 停止 Luna 守护进程（{reason}）");
+            KillProcess(process, 1500);
+        }
+        return process;
+    }
+
     private static void OnLunaExited(object? sender, EventArgs e)
     {
         if (sender is not Process process)
             return;
 
         var notify = false;
+        var autoRestart = false;
         lock (SyncRoot)
         {
             if (!ReferenceEquals(_lunaProcess, process))
@@ -300,19 +383,30 @@ public static class ExtensionProcessManager
 
             _lunaProcess = null;
             _lunaDetail = string.Empty;
+            _lunaHealthFailures = 0;
+            _lunaHealthHealthy = false;
             if (!_shuttingDown)
             {
                 var code = TryGetExitCode(process);
                 _lunaLastError = $"Luna 守护进程已退出（代码 {code}）";
                 LoggerHelper.Warning($"[扩展] {_lunaLastError}");
-                // 异常退出后关闭持久化开关，避免下次启动自动重试并重复弹窗。
+
+                var stillEnabled = false;
                 try
                 {
-                    ConfigurationManager.Current.SetValue(ConfigurationKeys.EnableLunaBackground, false);
+                    stillEnabled = ConfigurationManager.Current.GetValue(ConfigurationKeys.EnableLunaBackground, false);
                 }
-                catch (Exception ex)
+                catch
                 {
-                    LoggerHelper.Warning($"[扩展] 重置 Luna 开关失败: {ex.Message}");
+                }
+
+                if (stillEnabled)
+                {
+                    // 用户仍开着 Luna 后台点击：视为中途掉线，交由健康检查自动重启；
+                    // 达到重启预算仍失败时才关闭开关并报警。
+                    LoggerHelper.Warning("[扩展][Luna健康检查] 报警：Luna 守护进程在启用期间意外退出，后台点击暂时失效，正在尝试自动重启");
+                    _lunaLastError = $"Luna 守护进程意外退出（代码 {code}），正在自动重启";
+                    autoRestart = true;
                 }
             }
             notify = true;
@@ -321,7 +415,301 @@ public static class ExtensionProcessManager
         TryDispose(process);
         if (notify)
             NotifyChanged();
+
+        if (autoRestart)
+            ThreadPool.QueueUserWorkItem(_ => TryAutoRestartLuna("守护进程意外退出"));
     }
+
+    #region Luna 健康检查与一键回收
+
+    private static void EnsureLunaHealthMonitor()
+    {
+        lock (SyncRoot)
+        {
+            if (_shuttingDown)
+                return;
+            if (_lunaHealthRunning && _lunaHealthThread != null && _lunaHealthThread.IsAlive)
+                return;
+
+            LunaHealthStopEvent.Reset();
+            _lunaHealthFailures = 0;
+            _lunaHealthHealthy = false;
+            _lunaHealthRunning = true;
+            _lunaHealthThread = new Thread(LunaHealthLoop)
+            {
+                IsBackground = true,
+                Name = "LunaHealthMonitor",
+            };
+            _lunaHealthThread.Start();
+        }
+    }
+
+    private static void StopLunaHealthMonitor()
+    {
+        LunaHealthStopEvent.Set();
+        var thread = _lunaHealthThread;
+        _lunaHealthThread = null;
+        _lunaHealthRunning = false;
+        if (thread != null && thread.IsAlive && thread != Thread.CurrentThread)
+        {
+            try
+            {
+                thread.Join(600);
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    private static void LunaHealthLoop()
+    {
+        LoggerHelper.Info($"[扩展][Luna健康检查] 已启动（每 {LunaHealthIntervalMs / 1000} 秒 PING 一次管道，连续 {LunaHealthFailureThreshold} 次无响应触发自动重启）");
+        while (!LunaHealthStopEvent.IsSet)
+        {
+            if (LunaHealthStopEvent.Wait(LunaHealthIntervalMs))
+                break;
+            try
+            {
+                CheckLunaHealthOnce();
+            }
+            catch (Exception ex)
+            {
+                LoggerHelper.Warning($"[扩展][Luna健康检查] 检查异常: {ex.Message}");
+            }
+        }
+        LoggerHelper.Info("[扩展][Luna健康检查] 已停止");
+    }
+
+    private static void CheckLunaHealthOnce()
+    {
+        Process? proc;
+        lock (SyncRoot)
+        {
+            if (_shuttingDown || _lunaRestarting)
+                return;
+            proc = _lunaProcess;
+        }
+
+        var enabled = false;
+        try
+        {
+            enabled = ConfigurationManager.Current.GetValue(ConfigurationKeys.EnableLunaBackground, false);
+        }
+        catch
+        {
+        }
+
+        if (!enabled)
+            return;
+
+        if (!IsAlive(proc))
+        {
+            if (proc != null)
+                return; // 进程刚退出，由 OnLunaExited 负责处理
+
+            // 开关仍开启但守护进程不在（例如上一次自动重启失败），继续按预算重试
+            _lunaHealthFailures++;
+            if (_lunaHealthFailures >= LunaHealthFailureThreshold)
+            {
+                _lunaHealthFailures = 0;
+                LoggerHelper.Warning("[扩展][Luna健康检查] 报警：Luna 守护进程未在运行，正在尝试自动重启");
+                TryAutoRestartLuna("守护进程未运行");
+            }
+            return;
+        }
+
+        if (LunaPipeClient.TryPing(LunaHealthTimeoutMs, out var response))
+        {
+            var recovered = !_lunaHealthHealthy || _lunaHealthFailures > 0;
+            _lunaHealthFailures = 0;
+            if (!_lunaHealthHealthy)
+            {
+                _lunaHealthHealthy = true;
+                lock (SyncRoot)
+                {
+                    if (IsAlive(_lunaProcess))
+                    {
+                        _lunaDetail = "运行中（健康检查正常）";
+                        _lunaLastError = string.Empty;
+                    }
+                }
+                LoggerHelper.Info($"[扩展][Luna健康检查] 管道响应正常（{response}），Luna 运行健康");
+                NotifyChanged();
+            }
+            else if (recovered)
+            {
+                LoggerHelper.Info("[扩展][Luna健康检查] 管道已恢复响应，Luna 运行健康");
+            }
+            return;
+        }
+
+        _lunaHealthHealthy = false;
+        _lunaHealthFailures++;
+        LoggerHelper.Warning($"[扩展][Luna健康检查] 管道无响应或超时（{LunaHealthTimeoutMs}ms，第 {_lunaHealthFailures}/{LunaHealthFailureThreshold} 次），Luna 可能已卡死或管道阻塞");
+        if (_lunaHealthFailures < LunaHealthFailureThreshold)
+            return;
+
+        _lunaHealthFailures = 0;
+        lock (SyncRoot)
+        {
+            if (IsAlive(_lunaProcess))
+            {
+                _lunaDetail = "无响应，正在自动重启…";
+                _lunaLastError = "Luna 无响应，正在自动重启";
+            }
+        }
+        NotifyChanged();
+        LoggerHelper.Warning("[扩展][Luna健康检查] 报警：检测到 Luna 守护进程无响应，后台点击已失效，正在尝试自动重启 Luna");
+        ToastHelper.Warn("Luna 无响应", "检测到 Luna 守护进程无响应，正在尝试自动重启以恢复后台点击。");
+        TryAutoRestartLuna("健康检查无响应");
+    }
+
+    private static void TryAutoRestartLuna(string reason)
+    {
+        lock (SyncRoot)
+        {
+            if (_shuttingDown || _lunaRestarting)
+                return;
+            _lunaRestarting = true;
+        }
+
+        try
+        {
+            var now = DateTime.UtcNow;
+            if (now - _lunaAutoRestartWindowStart > LunaRestartBudgetWindow)
+            {
+                _lunaAutoRestartWindowStart = now;
+                _lunaAutoRestartCount = 0;
+            }
+
+            if (_lunaAutoRestartCount >= LunaMaxAutoRestarts)
+            {
+                LoggerHelper.Error($"[扩展][Luna健康检查] 报警：{LunaRestartBudgetWindow.TotalMinutes:0} 分钟内已自动重启 {LunaMaxAutoRestarts} 次仍未恢复，停止自动重启并关闭 Luna 后台点击；请检查游戏状态与 luna_daemon.log 后手动重新开启");
+                DetachLunaProcess("自动重启次数超限", true);
+                lock (SyncRoot)
+                {
+                    _lunaLastError = "Luna 多次无响应/异常退出，已停止自动重启（详见 luna_daemon.log）";
+                    _lunaDetail = string.Empty;
+                }
+                try
+                {
+                    ConfigurationManager.Current.SetValue(ConfigurationKeys.EnableLunaBackground, false);
+                }
+                catch (Exception ex)
+                {
+                    LoggerHelper.Warning($"[扩展] 重置 Luna 开关失败: {ex.Message}");
+                }
+                StopLunaHealthMonitor();
+                NotifyChanged();
+                ToastHelper.Error("Luna 自动重启失败", "Luna 多次无响应/异常退出，已停止自动重启并关闭 Luna 后台点击，请检查后手动重新开启。");
+                return;
+            }
+
+            _lunaAutoRestartCount++;
+            var attempt = _lunaAutoRestartCount;
+            LoggerHelper.Warning($"[扩展][Luna健康检查] 开始第 {attempt}/{LunaMaxAutoRestarts} 次自动重启 Luna（原因：{reason}）");
+
+            DetachLunaProcess(reason, false);
+
+            // 第一次快速重启，之后稍作退避，避免守护进程/游戏尚未就绪时连环重启
+            var backoffMs = attempt <= 1 ? 800 : 2000;
+            if (LunaHealthStopEvent.Wait(backoffMs))
+                return;
+
+            if (StartLunaCore(out var error, true))
+            {
+                LoggerHelper.Info($"[扩展][Luna健康检查] 第 {attempt} 次自动重启完成，后台点击已恢复（如任务仍在运行会自动重新注入并继续）");
+                ToastHelper.Success("Luna 已自动重启", "Luna 守护进程已自动重启，后台点击已恢复。");
+            }
+            else
+            {
+                LoggerHelper.Error($"[扩展][Luna健康检查] 第 {attempt} 次自动重启失败: {error}");
+            }
+        }
+        catch (Exception ex)
+        {
+            LoggerHelper.Error($"[扩展][Luna健康检查] 自动重启 Luna 异常: {ex.Message}", ex);
+        }
+        finally
+        {
+            lock (SyncRoot)
+            {
+                _lunaRestarting = false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// 一键回收 Luna：解除游戏窗口锁定与鼠标钩子、通知 hook 复位、结束所有 luna.exe 并关闭 Luna 后台点击开关。
+    /// 用于 Luna 无响应/管道卡死/任务异常中断时立即拿回游戏控制权。
+    /// </summary>
+    public static string ReclaimLuna(string reason = "设置页一键回收")
+    {
+        LoggerHelper.Info($"[扩展] 开始一键回收 Luna（{reason}）…");
+
+        try
+        {
+            GameWindowGuardService.Stop("一键回收 Luna");
+        }
+        catch (Exception ex)
+        {
+            LoggerHelper.Warning($"[扩展] 一键回收：释放游戏窗口锁定失败: {ex.Message}");
+        }
+
+        // 若管道仍可用，先让 hook 立即解除锁定/坐标伪造/滚轮屏蔽
+        var pipeNotified = false;
+        try
+        {
+            if (LunaPipeClient.TrySendOneShot("UNLOCK", 300, out _))
+            {
+                LunaPipeClient.TrySendOneShot("RESET", 300, out _);
+                pipeNotified = true;
+            }
+        }
+        catch
+        {
+        }
+
+        StopLunaHealthMonitor();
+
+        var killed = 0;
+        var current = DetachLunaProcess("一键回收", false);
+        if (current != null)
+            killed++;
+        killed += TerminateStaleLunaProcesses();
+
+        try
+        {
+            ConfigurationManager.Current.SetValue(ConfigurationKeys.EnableLunaBackground, false);
+        }
+        catch (Exception ex)
+        {
+            LoggerHelper.Warning($"[扩展] 一键回收：关闭 Luna 开关失败: {ex.Message}");
+        }
+
+        lock (SyncRoot)
+        {
+            _lunaDetail = string.Empty;
+            _lunaLastError = string.Empty;
+            _lunaHealthFailures = 0;
+            _lunaHealthHealthy = false;
+            _lunaRestarting = false;
+            _lunaAutoRestartCount = 0;
+            _lunaAutoRestartWindowStart = DateTime.MinValue;
+        }
+
+        LoggerHelper.Info($"[扩展] 一键回收完成：已释放游戏窗口控制权，结束 {killed} 个 Luna 进程{(pipeNotified ? "，已通知 hook 复位" : "（管道无响应，已强制结束）")}");
+        NotifyChanged();
+
+        if (killed > 0)
+            return $"已回收 Luna 并释放游戏窗口控制权（结束进程 {killed} 个）";
+        return pipeNotified
+            ? "已释放游戏窗口控制权并复位 Luna（未发现运行中的 Luna 进程）"
+            : "已释放游戏窗口控制权（未发现运行中的 Luna 进程）";
+    }
+
+    #endregion
 
     public static bool StartSpeedhack(bool autoMode, double manualSpeed, out string error)
     {
@@ -530,6 +918,8 @@ public static class ExtensionProcessManager
         Process? speedhack;
         StreamWriter? input;
 
+        StopLunaHealthMonitor();
+
         lock (SyncRoot)
         {
             if (_shuttingDown)
@@ -687,11 +1077,12 @@ public static class ExtensionProcessManager
         }
     }
 
-    private static void TerminateStaleLunaProcesses()
+    private static int TerminateStaleLunaProcesses()
     {
         // 上一次异常退出/重复启动可能残留 luna.exe。多个守护进程同时注入
         // 会叠加多套 Frida Hook，旧脚本的 fakePos 仍是 (0,0)，导致后台点击
         // 全部落到窗口左上角，因此启动新守护进程前先清理同路径的残留进程。
+        var killed = 0;
         try
         {
             var expectedPath = Path.GetFullPath(LunaExePath);
@@ -723,7 +1114,8 @@ public static class ExtensionProcessManager
                     }
 
                     LoggerHelper.Info($"[扩展] 发现残留 Luna 守护进程 PID={process.Id}，正在结束以避免重复注入");
-                    KillProcess(process, 1500);
+                    if (KillProcess(process, 1500))
+                        killed++;
                 }
                 catch (Exception ex)
                 {
@@ -736,16 +1128,19 @@ public static class ExtensionProcessManager
         {
             LoggerHelper.Warning($"[扩展] 清理残留 Luna 进程失败: {ex.Message}");
         }
+        return killed;
     }
 
-    private static void KillProcess(Process process, int waitMs)
+    private static bool KillProcess(Process process, int waitMs)
     {
+        var killed = false;
         try
         {
             if (!process.HasExited)
             {
                 process.Kill(true);
                 process.WaitForExit(waitMs);
+                killed = true;
             }
         }
         catch (Exception ex)
@@ -756,6 +1151,7 @@ public static class ExtensionProcessManager
         {
             TryDispose(process);
         }
+        return killed;
     }
 
     private static void TryDispose(Process process)

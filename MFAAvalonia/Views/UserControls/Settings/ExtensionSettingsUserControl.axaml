@@ -23,16 +23,16 @@
                 <TextBlock
                     FontSize="14"
                     FontWeight="SemiBold"
-                    Text="测试性功能与免责声明" />
+                    Text="实验性功能与免责声明" />
                 <TextBlock
                     FontSize="13"
                     Opacity="0.75"
-                    Text="以下扩展功能均为测试性功能，可能涉及辅助操作、强制结束并重启游戏等行为，存在导致游戏闪退、卡死、数据异常或账号风险的可能。首次启用任一功能前，需要阅读并同意免责声明。"
+                    Text="以下功能均为实验性功能，可能涉及辅助操作、强制结束并重启游戏等行为，存在导致游戏闪退、卡死、数据异常或账号风险的可能。首次启用任一功能前，需要阅读并同意《实验性功能免责声明》；首次启用变速功能前，还需要单独阅读变速风险告知（需等待 5 秒并手动输入确认词）。"
                     TextWrapping="Wrap" />
                 <TextBlock
                     FontSize="13"
                     Opacity="0.7"
-                    Text="以下增强功能由 MFAAvalonia 直接托管：随 GUI 启动，退出时自动回收；无需再手动运行启动脚本。"
+                    Text="以下实验性功能由 MFAAvalonia 直接托管：随 GUI 启动，退出时自动回收；无需再手动运行启动脚本。"
                     TextWrapping="Wrap" />
             </StackPanel>
         </Border>
@@ -50,11 +50,29 @@
                         <TextBlock
                             FontSize="16"
                             FontWeight="SemiBold"
-                            Text="后台点击（Luna）（测试性功能）" />
+                            Text="后台点击（Luna）（实验性功能）" />
                         <TextBlock
                             FontSize="13"
                             Opacity="0.7"
                             Text="自动运行 luna.exe --daemon。游戏未启动时会等待，游戏重启后自动重新注入。连接游戏时请在控制器下拉框选择「桌面端-后台点击(需Luna)」，默认的 Desktop 仍是抢鼠标模式。若游戏以管理员权限运行，MFA 也需要以管理员身份运行，否则无法注入游戏进程。"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+                <DockPanel>
+                    <ToggleSwitch
+                        Classes="Switch"
+                        DockPanel.Dock="Right"
+                        IsChecked="{Binding LunaWindowGuard}"
+                        VerticalAlignment="Top" />
+                    <StackPanel HorizontalAlignment="Left" Spacing="4">
+                        <TextBlock
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            Text="任务运行时独占游戏窗口（后台控制，推荐）" />
+                        <TextBlock
+                            FontSize="13"
+                            Opacity="0.7"
+                            Text="开启后：运行任务期间仍使用后台 PostMessage 控制游戏，不移动、不占用你的鼠标，也不抢焦点，可以正常使用电脑；同时只在后台锁定游戏窗口：让 Luna 的坐标同步在任务期间不受鼠标移动影响，并屏蔽直接点在游戏窗口上的真实鼠标点击/滚轮，避免误操作干扰脚本。任务结束、手动停止或 MaaGF1 进程退出后会立即恢复游戏窗口的正常操作。关闭后：不锁定游戏窗口，鼠标移动或误点游戏窗口可能干扰任务。"
                             TextWrapping="Wrap" />
                     </StackPanel>
                 </DockPanel>
@@ -76,7 +94,37 @@
                             Opacity="0.65"
                             Text="{Binding LunaComponentHint}"
                             TextWrapping="Wrap" />
+                        <TextBlock
+                            FontSize="12"
+                            Opacity="0.65"
+                            Text="日志关键字：[扩展][Luna健康检查]；详细输出见 luna_daemon.log。"
+                            TextWrapping="Wrap" />
                     </StackPanel>
+                </Border>
+                <Border
+                    Background="{DynamicResource SukiBackground}"
+                    CornerRadius="{DynamicResource MediumCornerRadius}"
+                    Padding="14,10">
+                    <DockPanel>
+                        <Button
+                            DockPanel.Dock="Right"
+                            Classes="Basic"
+                            Click="ReclaimLuna_Click"
+                            Content="一键回收 Luna / 拿回游戏控制权"
+                            Padding="14,6"
+                            VerticalAlignment="Center" />
+                        <StackPanel Spacing="4" Margin="0,0,12,0">
+                            <TextBlock
+                                FontSize="13"
+                                FontWeight="SemiBold"
+                                Text="一键回收 Luna（拿回游戏控制权）" />
+                            <TextBlock
+                                FontSize="12"
+                                Opacity="0.7"
+                                Text="当 Luna 无响应、管道卡死或任务异常中断时，点击后立即解除游戏窗口锁定与鼠标屏蔽、通知 hook 复位、结束所有 luna.exe 进程并关闭 Luna 后台点击开关，游戏窗口恢复正常操作；之后可重新开启。"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
                 </Border>
             </StackPanel>
         </suki:GlassCard>
@@ -94,7 +142,7 @@
                         <TextBlock
                             FontSize="16"
                             FontWeight="SemiBold"
-                            Text="变速（测试性功能）" />
+                            Text="变速（实验性功能）" />
                         <TextBlock
                             FontSize="13"
                             Opacity="0.7"
@@ -186,7 +234,7 @@
                         <TextBlock
                             FontSize="16"
                             FontWeight="SemiBold"
-                            Text="句柄看护（自动重启游戏）（测试性功能）" />
+                            Text="句柄看护（自动重启游戏）（实验性功能）" />
                         <TextBlock
                             FontSize="13"
                             Opacity="0.7"

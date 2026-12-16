@@ -6,17 +6,17 @@
     xmlns:helper="clr-namespace:MFAAvalonia.Helper"
     xmlns:suki="https://github.com/kikipoulet/SukiUI"
     x:Class="MFAAvalonia.Views.Windows.ExtensionDisclaimerWindow"
-    Width="660"
-    Height="600"
+    Width="680"
+    Height="680"
     MinWidth="560"
     MinHeight="480"
-    Title="测试性功能免责声明"
+    Title="实验性功能免责声明"
     WindowStartupLocation="CenterScreen"
     CanResize="False"
     Icon="{Binding Source={x:Static helper:IconHelper.WindowIcon}}"
     mc:Ignorable="d"
-    d:DesignWidth="660"
-    d:DesignHeight="600">
+    d:DesignWidth="680"
+    d:DesignHeight="680">
     <suki:SukiWindow.LogoContent>
         <Image
             Height="25"
@@ -30,11 +30,11 @@
                 <TextBlock
                     FontSize="20"
                     FontWeight="Bold"
-                    Text="测试性功能免责声明" />
+                    Text="实验性功能免责声明" />
                 <TextBlock
                     FontSize="13"
                     Opacity="0.75"
-                    Text="启用扩展功能前，请仔细阅读并确认以下内容："
+                    Text="启用实验性功能前，请仔细阅读并确认以下内容："
                     TextWrapping="Wrap" />
             </StackPanel>
 
@@ -55,7 +55,7 @@
                             <TextBlock
                                 FontSize="13"
                                 LineHeight="21"
-                                Text="扩展功能中的后台点击（Luna，可在设置中开启）、变速、句柄看护（自动重启游戏）等均为测试性功能，不属于稳定版功能，可能随游戏或框架更新随时失效，也可能存在尚未发现的问题。"
+                                Text="实验性功能中的后台点击（Luna，可在设置中开启）、变速、句柄看护（自动重启游戏）等均为实验性功能，不属于稳定版功能，可能随游戏或框架更新随时失效，也可能存在尚未发现的问题。"
                                 TextWrapping="Wrap" />
                         </StackPanel>
                         <StackPanel Spacing="4">
@@ -73,22 +73,53 @@
                             <TextBlock
                                 FontSize="14"
                                 FontWeight="SemiBold"
-                                Text="三、使用建议" />
+                                Text="三、后台点击（Luna）与游戏窗口接管说明（重点）" />
                             <TextBlock
                                 FontSize="13"
                                 LineHeight="21"
-                                Text="请在充分了解风险后自行决定是否启用，并自行承担由此产生的一切后果。建议启用前备份重要数据，不要在重要活动或高价值账号上长时间无人值守运行；如出现异常请立即关闭扩展功能并重启游戏。"
+                                Text="1. 开启后台点击（Luna）并选择「桌面端-后台点击(需Luna)」控制器后，任务运行期间 MaaGF1 会独占游戏窗口：任务开始后你无法中途点击游戏窗口，也无法移动或缩放游戏窗口（这些鼠标操作会被忽略，不会传给游戏）。"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                FontSize="13"
+                                LineHeight="21"
+                                Text="2. 这种独占只针对游戏窗口本身，不会占用你的系统鼠标和键盘，也不抢焦点，任务运行时你仍可正常使用浏览器、聊天、办公等其他程序。"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                FontSize="13"
+                                LineHeight="21"
+                                Text="3. 任务运行期间请勿手动操作游戏窗口；如需手动点击游戏或移动、缩放窗口，请先停止任务。任务结束、手动停止或 MaaGF1 进程退出后，游戏窗口会自动恢复正常操作。"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                FontSize="13"
+                                LineHeight="21"
+                                Text="4. 请保持游戏窗口可见且不要最小化（后台截图依赖 PrintWindow，窗口被完全遮挡或最小化可能导致识别失败）；建议以管理员身份运行 MaaGF1 与游戏；任务期间不要同时使用其他按键宏、脚本或远程控制工具操作游戏，也不要手动结束 luna.exe 或 MaaGF1 进程。"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                FontSize="13"
+                                LineHeight="21"
+                                Text="5. 长时间挂机时建议定期检查游戏画面、运行日志和磁盘空间；如出现异常请先停止任务，再重启游戏与 MaaGF1。"
                                 TextWrapping="Wrap" />
                         </StackPanel>
                         <StackPanel Spacing="4">
                             <TextBlock
                                 FontSize="14"
                                 FontWeight="SemiBold"
-                                Text="四、免责声明" />
+                                Text="四、使用建议" />
                             <TextBlock
                                 FontSize="13"
                                 LineHeight="21"
-                                Text="作者与发布者不对因使用或无法使用上述测试性功能而导致的任何直接或间接损失（包括但不限于账号处罚、数据丢失、进度损失）承担责任。点击“同意并继续”即表示您已阅读、理解并同意本免责声明；点击“不同意”将不会启用任何扩展功能。"
+                                Text="请在充分了解风险后自行决定是否启用，并自行承担由此产生的一切后果。建议启用前备份重要数据，不要在重要活动或高价值账号上长时间无人值守运行；如出现异常请立即关闭实验性功能并重启游戏。"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Text="五、免责声明" />
+                            <TextBlock
+                                FontSize="13"
+                                LineHeight="21"
+                                Text="作者与发布者不对因使用或无法使用上述实验性功能而导致的任何直接或间接损失（包括但不限于账号处罚、数据丢失、进度损失）承担责任。点击“同意并继续”即表示您已阅读、理解并同意本免责声明；点击“不同意”将不会启用任何实验性功能。"
                                 TextWrapping="Wrap" />
                         </StackPanel>
                     </StackPanel>
@@ -97,20 +128,32 @@
 
             <StackPanel
                 Grid.Row="2"
-                Orientation="Horizontal"
-                HorizontalAlignment="Right"
-                Spacing="12"
-                Margin="0,16,0,0">
-                <Button
-                    Classes="Basic"
-                    Click="Decline_Click"
-                    Content="不同意"
-                    Padding="18,8" />
-                <Button
-                    Classes="Primary"
-                    Click="Agree_Click"
-                    Content="同意并继续"
-                    Padding="18,8" />
+                Spacing="8"
+                Margin="0,14,0,0">
+                <TextBlock
+                    x:Name="AgreeHint"
+                    FontSize="12"
+                    Opacity="0.7"
+                    HorizontalAlignment="Right"
+                    Text="请仔细阅读以上说明，3 秒后才能点击“同意并继续”。"
+                    TextWrapping="Wrap" />
+                <StackPanel
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="12">
+                    <Button
+                        Classes="Basic"
+                        Click="Decline_Click"
+                        Content="不同意"
+                        Padding="18,8" />
+                    <Button
+                        x:Name="AgreeButton"
+                        Classes="Primary"
+                        Click="Agree_Click"
+                        Content="同意并继续（3 秒后可点）"
+                        IsEnabled="False"
+                        Padding="18,8" />
+                </StackPanel>
             </StackPanel>
         </Grid>
     </LayoutTransformControl>

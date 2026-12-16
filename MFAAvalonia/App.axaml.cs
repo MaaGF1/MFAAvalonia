@@ -317,6 +317,15 @@ public partial class App : Application
         // 先回收扩展伴随进程；变速 worker 会在此阶段恢复游戏 1.0x
         try
         {
+            GameWindowGuardService.Stop("程序退出");
+        }
+        catch (Exception ex)
+        {
+            LoggerHelper.Warning($"释放游戏窗口锁定时发生错误: {ex.Message}");
+        }
+
+        try
+        {
             GameWatchdogService.Shutdown();
         }
         catch (Exception ex)

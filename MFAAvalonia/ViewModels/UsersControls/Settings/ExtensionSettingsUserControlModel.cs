@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using MFAAvalonia.Configuration;
+using MFAAvalonia.Extensions.MaaFW;
 using MFAAvalonia.Helper;
 using MFAAvalonia.Views.Windows;
 using System;
@@ -8,16 +9,20 @@ using System.Threading.Tasks;
 namespace MFAAvalonia.ViewModels.UsersControls.Settings;
 
 /// <summary>
-/// “扩展功能”页：管理内置的后台点击、变速与句柄看护。
+/// “实验性功能”页：管理内置的后台点击、变速与句柄看护。
 /// </summary>
 public partial class ExtensionSettingsUserControlModel : ViewModelBase
 {
     private bool _isSyncing;
     private bool _statusHooked;
     private bool _disclaimerPromptOpen;
+    private bool _speedhackDisclaimerPromptOpen;
 
     private static bool IsDisclaimerAccepted =>
         ConfigurationManager.Current.GetValue(ConfigurationKeys.ExtensionDisclaimerAccepted, false);
+
+    private static bool IsSpeedhackDisclaimerAccepted =>
+        ConfigurationManager.Current.GetValue(ConfigurationKeys.SpeedhackDisclaimerAccepted, false);
 
     protected override void Initialize()
     {
@@ -31,12 +36,13 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
         RefreshStatus();
     }
 
-    #region 测试性功能免责声明
+    #region 实验性功能免责声明
 
     private void EnsureDisclaimerState()
     {
         if (IsDisclaimerAccepted)
         {
+            EnsureSpeedhackDisclaimerState();
             ApplyWatchdogConfiguration(false);
             return;
         }
@@ -62,7 +68,7 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
         }
 
         if (hadEnabled)
-            LoggerHelper.Warning("[扩展] 尚未同意测试性功能免责声明，已关闭此前启用的扩展功能");
+            LoggerHelper.Warning("[扩展] 尚未同意实验性功能免责声明，已关闭此前启用的实验性功能");
 
         try
         {
@@ -72,7 +78,47 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            LoggerHelper.Warning($"[扩展] 关闭未授权扩展功能时出错: {ex.Message}");
+            LoggerHelper.Warning($"[扩展] 关闭未授权实验性功能时出错: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// 变速功能有单独的风险告知与免责声明（5 秒倒计时 + 手动输入确认词）。
+    /// 未确认时不允许变速保持开启。
+    /// </summary>
+    private void EnsureSpeedhackDisclaimerState()
+    {
+        if (IsSpeedhackDisclaimerAccepted)
+            return;
+
+        var config = ConfigurationManager.Current;
+        var hadSpeedhack = config.GetValue(ConfigurationKeys.EnableSpeedhack, false);
+        if (hadSpeedhack)
+        {
+            config.SetValue(ConfigurationKeys.EnableSpeedhack, false);
+            LoggerHelper.Warning("[扩展] 尚未确认变速功能风险告知与免责声明，已关闭变速功能");
+        }
+
+        _isSyncing = true;
+        try
+        {
+            SpeedhackEnabled = false;
+        }
+        finally
+        {
+            _isSyncing = false;
+        }
+
+        if (hadSpeedhack)
+        {
+            try
+            {
+                ExtensionProcessManager.StopSpeedhack();
+            }
+            catch (Exception ex)
+            {
+                LoggerHelper.Warning($"[扩展] 关闭未确认变速功能时出错: {ex.Message}");
+            }
         }
     }
 
@@ -80,7 +126,7 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
     {
         if (_disclaimerPromptOpen)
         {
-            ToastHelper.Info("请先完成免责声明确认", "需要先同意测试性功能免责声明后才能启用扩展功能。");
+            ToastHelper.Info("请先完成免责声明确认", "需要先同意实验性功能免责声明后才能启用实验性功能。");
             return;
         }
 
@@ -90,21 +136,60 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
             var accepted = await ExtensionDisclaimerWindow.ShowAsync();
             if (!accepted)
             {
-                ToastHelper.Info("已取消启用", "未同意免责声明，扩展功能保持关闭。");
+                ToastHelper.Info("已取消启用", "未同意免责声明，实验性功能保持关闭。");
                 return;
             }
 
             ConfigurationManager.Current.SetValue(ConfigurationKeys.ExtensionDisclaimerAccepted, true);
+            // 先释放通用弹窗占用标记，允许后续继续弹出变速专用声明
+            _disclaimerPromptOpen = false;
             enable();
         }
         catch (Exception ex)
         {
             LoggerHelper.Warning($"[扩展] 显示免责声明窗口失败: {ex.Message}");
-            ToastHelper.Warn("无法显示免责声明", "未能显示免责声明窗口，扩展功能保持关闭。");
+            ToastHelper.Warn("无法显示免责声明", "未能显示免责声明窗口，实验性功能保持关闭。");
         }
         finally
         {
             _disclaimerPromptOpen = false;
+        }
+    }
+
+    /// <summary>
+    /// 变速专用：5 秒倒计时结束后手动输入 y / yes / 同意上述条款 才能确认启用。
+    /// </summary>
+    private async Task PromptSpeedhackDisclaimerAndEnableAsync()
+    {
+        if (_speedhackDisclaimerPromptOpen || _disclaimerPromptOpen)
+        {
+            ToastHelper.Info("请先完成变速功能确认", "需要先完成变速功能风险告知与免责声明确认后才能启用变速。");
+            return;
+        }
+
+        _speedhackDisclaimerPromptOpen = true;
+        try
+        {
+            var accepted = await SpeedhackDisclaimerWindow.ShowAsync();
+            if (!accepted)
+            {
+                ToastHelper.Info("已取消启用变速", "未输入确认词或未同意变速风险告知，变速功能保持关闭。");
+                return;
+            }
+
+            ConfigurationManager.Current.SetValue(ConfigurationKeys.SpeedhackDisclaimerAccepted, true);
+            SetSpeedhackEnabledWithoutCallbacks(true);
+            ApplySpeedhackEnabled(true);
+            LoggerHelper.Info("[扩展] 已确认变速功能风险告知与免责声明，变速功能已启用");
+        }
+        catch (Exception ex)
+        {
+            LoggerHelper.Warning($"[扩展] 显示变速免责声明窗口失败: {ex.Message}");
+            ToastHelper.Warn("无法显示变速免责声明", "未能显示变速免责声明窗口，变速功能保持关闭。");
+        }
+        finally
+        {
+            _speedhackDisclaimerPromptOpen = false;
         }
     }
 
@@ -145,6 +230,21 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
         ApplyLunaBackgroundEnabled(value);
     }
 
+    /// <summary>
+    /// 任务运行时后台独占游戏窗口：仍使用后台 PostMessage 控制游戏，不占用系统鼠标/不抢前台；
+    /// 只锁定 Luna 坐标同步并屏蔽落在游戏窗口上的真实鼠标操作，任务结束后自动恢复。
+    /// </summary>
+    [ObservableProperty]
+    private bool _lunaWindowGuard =
+        ConfigurationManager.Current.GetValue(ConfigurationKeys.LunaWindowGuard, true);
+
+    partial void OnLunaWindowGuardChanged(bool value)
+    {
+        if (_isSyncing) return;
+        ConfigurationManager.Current.SetValue(ConfigurationKeys.LunaWindowGuard, value);
+        LoggerHelper.Info($"[扩展] 任务运行时后台独占游戏窗口：{(value ? "已开启" : "已关闭")}");
+    }
+
     private void ApplyLunaBackgroundEnabled(bool value)
     {
         ConfigurationManager.Current.SetValue(ConfigurationKeys.EnableLunaBackground, value);
@@ -179,6 +279,26 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// 一键回收 Luna：解除游戏窗口锁定、结束 luna.exe 并关闭 Luna 后台点击开关，立即拿回游戏控制权。
+    /// </summary>
+    public void ReclaimLuna()
+    {
+        try
+        {
+            SetLunaEnabledWithoutCallbacks(false);
+            var summary = ExtensionProcessManager.ReclaimLuna("设置页一键回收");
+            RefreshStatus();
+            ToastHelper.Success("已回收 Luna", summary);
+        }
+        catch (Exception ex)
+        {
+            LoggerHelper.Warning($"[扩展] 一键回收 Luna 失败: {ex.Message}");
+            ToastHelper.Warn("回收 Luna 失败", ex.Message);
+            RefreshStatus();
+        }
+    }
+
     #endregion
 
     #region 变速
@@ -198,16 +318,34 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
     partial void OnSpeedhackEnabledChanged(bool value)
     {
         if (_isSyncing) return;
+
         if (value && !IsDisclaimerAccepted)
         {
+            // 首次启用任一实验性功能：先同意通用免责声明；变速还需要再通过专用的 5 秒 + 输入确认弹窗
             SetSpeedhackEnabledWithoutCallbacks(false);
             _ = PromptDisclaimerAndEnableAsync(() =>
             {
-                SetSpeedhackEnabledWithoutCallbacks(true);
-                ApplySpeedhackEnabled(true);
+                if (IsSpeedhackDisclaimerAccepted)
+                {
+                    SetSpeedhackEnabledWithoutCallbacks(true);
+                    ApplySpeedhackEnabled(true);
+                }
+                else
+                {
+                    _ = PromptSpeedhackDisclaimerAndEnableAsync();
+                }
             });
             return;
         }
+
+        if (value && !IsSpeedhackDisclaimerAccepted)
+        {
+            // 变速首次启用（或尚未确认变速专用声明）：必须通过 5 秒 + 手动输入 y/yes/同意上述条款
+            SetSpeedhackEnabledWithoutCallbacks(false);
+            _ = PromptSpeedhackDisclaimerAndEnableAsync();
+            return;
+        }
+
         ApplySpeedhackEnabled(value);
     }
 
@@ -478,6 +616,7 @@ public partial class ExtensionSettingsUserControlModel : ViewModelBase
         try
         {
             LunaBackgroundEnabled = ConfigurationManager.Current.GetValue(ConfigurationKeys.EnableLunaBackground, false);
+            LunaWindowGuard = ConfigurationManager.Current.GetValue(ConfigurationKeys.LunaWindowGuard, true);
             SpeedhackEnabled = ConfigurationManager.Current.GetValue(ConfigurationKeys.EnableSpeedhack, false);
             SpeedhackAutoMode = ConfigurationManager.Current.GetValue(ConfigurationKeys.SpeedhackAutoMode, true);
             SpeedhackManualSpeed = ConfigurationManager.Current.GetValue(ConfigurationKeys.SpeedhackManualSpeed, 10.0);

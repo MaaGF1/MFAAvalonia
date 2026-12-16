@@ -3416,6 +3416,13 @@ public class MaaProcessor
 
     private void EndTaskRun()
     {
+        try
+        {
+            GameWindowGuardService.Stop("任务链结束");
+        }
+        catch
+        {
+        }
         Interlocked.Exchange(ref _isTaskRunActive, 0);
         DispatcherHelper.PostOnMainThread(() =>
         {
@@ -3492,6 +3499,16 @@ public class MaaProcessor
 
         var token = CancellationTokenSource.Token;
 
+        // 后台独占游戏窗口：任务运行期间仍用后台 PostMessage 控制游戏，不占用系统鼠标/不抢前台；
+        // 仅锁定 Luna 坐标同步并屏蔽落在游戏窗口上的真实鼠标操作，结束/停止/异常时释放。
+        var guardStarted = false;
+        if (!onlyStart
+            && ViewModel?.CurrentController == MaaControllerTypes.Win32
+            && GameWindowGuardService.IsEnabled())
+        {
+            guardStarted = GameWindowGuardService.Start(Config.DesktopWindow.HWnd, "任务开始");
+        }
+
         // A python-for-android Agent runs in a separate process. Android may reclaim
         // that service after the previous run moved MFA behind the target game while
         // the controller itself remains connected. Recreate the complete tasker/Agent
@@ -3552,6 +3569,8 @@ public class MaaProcessor
         }
         finally
         {
+            if (guardStarted)
+                GameWindowGuardService.Stop("任务结束");
             if (!onlyStart)
             {
                 TelemetryService.FinishRun(InstanceId, Status);
@@ -4393,6 +4412,7 @@ public class MaaProcessor
                 {
                     ToastHelper.Warn(LangKeys.NoTaskToStop.ToLocalization());
 
+                    GameWindowGuardService.Stop("停止任务");
                     TaskQueue.Clear();
                     return Task.CompletedTask;
                 }
@@ -4434,6 +4454,7 @@ public class MaaProcessor
             }
             catch (Exception ex)
             {
+                GameWindowGuardService.Stop("停止任务异常");
                 DispatcherHelper.PostOnMainThread(() =>
                 {
                     if (ViewModel != null) ViewModel.ToggleEnable = true;
@@ -4488,6 +4509,13 @@ public class MaaProcessor
     private void HandleStopResult(MFATask.MFATaskStatus status, MaaJobStatus success, bool onlyStart,
         bool queueCompleted = false, Action? action = null, bool isUpdateRelated = false)
     {
+        try
+        {
+            GameWindowGuardService.Stop("停止完成");
+        }
+        catch
+        {
+        }
         if (success == MaaJobStatus.Succeeded)
         {
             DisplayTaskCompletionMessage(status, onlyStart, queueCompleted, action);

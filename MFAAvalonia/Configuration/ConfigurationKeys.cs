@@ -64,11 +64,13 @@ public static class ConfigurationKeys
 
     #endregion
 
-    #region 扩展功能
+    #region 实验性功能
 
     public const string ExtensionDisclaimerAccepted = "Extensions.DisclaimerAccepted";
     public const string EnableLunaBackground = "Extensions.LunaBackground";
+    public const string LunaWindowGuard = "Extensions.LunaWindowGuard";
     public const string EnableSpeedhack = "Extensions.Speedhack.Enabled";
+    public const string SpeedhackDisclaimerAccepted = "Extensions.Speedhack.DisclaimerAccepted";
     public const string SpeedhackAutoMode = "Extensions.Speedhack.AutoMode";
     public const string SpeedhackManualSpeed = "Extensions.Speedhack.ManualSpeed";
     public const string EnableWatchdog = "Extensions.Watchdog.Enabled";

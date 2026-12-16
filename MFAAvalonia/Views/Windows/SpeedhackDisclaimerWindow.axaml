@@ -1,0 +1,138 @@
+<suki:SukiWindow
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:helper="clr-namespace:MFAAvalonia.Helper"
+    xmlns:suki="https://github.com/kikipoulet/SukiUI"
+    x:Class="MFAAvalonia.Views.Windows.SpeedhackDisclaimerWindow"
+    Width="640"
+    Height="560"
+    MinWidth="560"
+    MinHeight="460"
+    Title="变速功能风险告知与免责声明"
+    WindowStartupLocation="CenterScreen"
+    CanResize="False"
+    Icon="{Binding Source={x:Static helper:IconHelper.WindowIcon}}"
+    mc:Ignorable="d"
+    d:DesignWidth="640"
+    d:DesignHeight="560">
+    <suki:SukiWindow.LogoContent>
+        <Image
+            Height="25"
+            Source="{x:Static helper:IconHelper.Icon}"
+            Stretch="Uniform"
+            Width="25" />
+    </suki:SukiWindow.LogoContent>
+    <LayoutTransformControl LayoutTransform="{Binding ScaleTransform, Source={x:Static helper:FontService.Instance}}">
+        <Grid RowDefinitions="Auto,*,Auto" Margin="24,14,24,18">
+            <StackPanel Grid.Row="0" Spacing="6" Margin="0,0,0,12">
+                <TextBlock
+                    FontSize="20"
+                    FontWeight="Bold"
+                    Text="变速功能风险告知与免责声明" />
+                <TextBlock
+                    FontSize="13"
+                    Opacity="0.75"
+                    Text="变速功能属于高风险的实验性功能，启用前请务必仔细阅读以下内容："
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
+            <Border
+                Grid.Row="1"
+                Background="{DynamicResource SukiBackground}"
+                CornerRadius="8"
+                Padding="16,12">
+                <ScrollViewer
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="12">
+                        <StackPanel Spacing="4">
+                            <TextBlock
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Text="一、账号安全风险（重点）" />
+                            <TextBlock
+                                FontSize="13"
+                                LineHeight="21"
+                                Text="变速功能通过修改游戏运行速度实现，可能被游戏或反作弊系统识别为异常行为，存在账号被警告、限制、封禁或处罚的风险。本功能不保证账号安全性，请勿在重要活动、高价值账号或你无法承受损失风险的账号上使用。"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Text="二、程序与数据风险" />
+                            <TextBlock
+                                FontSize="13"
+                                LineHeight="21"
+                                Text="变速可能导致游戏闪退、卡死、战斗或结算异常、数据异常、点击或判定错乱；也可能与游戏更新、其他辅助工具冲突。出现异常时请立即关闭变速并重启游戏与 MaaGF1。"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Text="三、责任说明" />
+                            <TextBlock
+                                FontSize="13"
+                                LineHeight="21"
+                                Text="是否启用变速由你自行决定。因使用或无法使用变速功能导致的账号处罚、数据丢失、进度损失或其他直接、间接损失，作者与发布者不承担责任。"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Text="四、确认方式" />
+                            <TextBlock
+                                FontSize="13"
+                                LineHeight="21"
+                                Text="请阅读以上内容并等待 5 秒倒计时结束，然后在下方输入框中手动输入 y、yes 或 同意上述条款，确认按钮才会启用。点击“确认启用变速”即表示你已理解并自愿承担上述全部风险。"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <StackPanel
+                Grid.Row="2"
+                Spacing="10"
+                Margin="0,14,0,0">
+                <TextBlock
+                    x:Name="CountdownHint"
+                    FontSize="12"
+                    Opacity="0.75"
+                    Text="请仔细阅读以上风险告知，5 秒后才能输入确认词。"
+                    TextWrapping="Wrap" />
+                <DockPanel>
+                    <StackPanel
+                        DockPanel.Dock="Right"
+                        Orientation="Horizontal"
+                        Spacing="12"
+                        VerticalAlignment="Center">
+                        <Button
+                            Classes="Basic"
+                            Click="Decline_Click"
+                            Content="取消"
+                            Padding="18,8" />
+                        <Button
+                            x:Name="ConfirmButton"
+                            Classes="Primary"
+                            Click="Confirm_Click"
+                            Content="确认启用变速"
+                            IsEnabled="False"
+                            Padding="18,8" />
+                    </StackPanel>
+                    <TextBox
+                        x:Name="ConfirmInput"
+                        Margin="0,0,14,0"
+                        MinWidth="220"
+                        IsEnabled="False"
+                        TextChanged="ConfirmInput_TextChanged"
+                        Watermark="倒计时结束后输入 y / yes / 同意上述条款" />
+                </DockPanel>
+            </StackPanel>
+        </Grid>
+    </LayoutTransformControl>
+</suki:SukiWindow>
